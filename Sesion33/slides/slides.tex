@@ -1,0 +1,501 @@
+% Motor: XeLaTeX. Sesión 33 - material docente UTP.
+% Estructura docente de la Sesión 32.
+\documentclass[aspectratio=169,10pt,c]{beamer}
+\input{../../Sesion09/slides/header.tex}
+\graphicspath{{assets/}{../../Sesion05/slides/assets/}}
+\usepackage{colortbl}
+\usepackage{listings}
+\usepackage{pifont}
+\definecolor{okVerde}{HTML}{2E7D32}
+% Un guion de k6: las palabras clave en rojo.
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{utpGrisClaro},
+  frame=none,aboveskip=4pt,belowskip=4pt,showstringspaces=false,
+  columns=fullflexible,keepspaces=true,breaklines=true,
+  keywords={import,from,export,const,function,default},
+  keywordstyle=\color{utpRojo}\bfseries,
+  commentstyle=\color{utpGris}\itshape,morecomment=[l]{//},
+  xleftmargin=5pt,xrightmargin=5pt,framesep=5pt,escapeinside={(*}{*)}}
+% Una terminal: fondo oscuro, sin colorear palabras. Lo que va entre | | se resalta.
+\lstdefinestyle{terminal}{basicstyle=\ttfamily\scriptsize\color{white},backgroundcolor=\color{utpNegro},
+  keywords={},deletecomment=[l]{//},morecomment=[l]{\#},commentstyle=\color{utpGrisMedio},upquote=true,
+  moredelim=[is][\color{yellow}\bfseries]{|}{|},escapeinside={(*}{*)}}
+\usepackage{upquote}
+\newcommand{\num}[1]{\textcolor{utpRojo}{\ding{#1}}}
+\usetikzlibrary{decorations.pathreplacing,positioning,shadows}
+
+\title{Integración de Servicios Cloud GCP}
+\subtitle{Pruebas de rendimiento: aplicaciones y red}
+\date{Semana 17 - Sesión 33}
+\author{Rel Guzman}
+
+% Íconos simples para los diagramas.
+\tikzset{
+ caja/.style={draw=utpRojo,thick,rounded corners=4pt,align=center},
+ zona/.style={draw=utpGrisMedio,dashed,rounded corners=4pt},
+ flecha/.style={-latex,thick},
+ vm/.style={draw=utpRojo,thick,rounded corners=3pt,fill=utpGrisClaro,align=center,font=\scriptsize,minimum width=2.0cm,minimum height=.8cm},
+ version/.style={draw=utpRojo,thick,rounded corners=3pt,fill=utpRojo!30,align=center,font=\scriptsize\ttfamily,minimum width=3.2cm,minimum height=.6cm},
+ eje/.style={-latex,thick,utpGris},
+}
+
+\begin{document}
+
+{\setbeamertemplate{footline}{}\maketitle}
+
+% 2
+\begin{frame}{Mapa de las pruebas}
+\begin{center}
+\begin{tikzpicture}[
+  t/.style={draw=utpGrisMedio,thick,rounded corners=3pt,fill=utpGrisClaro,align=center,font=\scriptsize,anchor=west,minimum height=.5cm,inner sep=2pt},
+  hoy/.style={t,draw=utpRojo,fill=utpRojo!15,font=\scriptsize\bfseries},
+  rama/.style={thick,utpGrisMedio}]
+  \node[t,minimum width=1.5cm,font=\scriptsize\bfseries] (p) at (0,-2.6) {Pruebas};
+  % Pruebas de red
+  \node[t,minimum width=2.3cm,font=\scriptsize\bfseries] (r) at (2.1,-.66) {Pruebas de red};
+  \node[t,minimum width=2.3cm] (rc) at (5.0,0) {Conectividad};
+  \node[hoy,minimum width=2.3cm] (rr) at (5.0,-.66) {Rendimiento};
+  \node[t,minimum width=2.3cm] (rs) at (5.0,-1.32) {Seguridad};
+  % Pruebas de aplicaciones
+  \node[t,minimum width=2.3cm,minimum height=.85cm,font=\scriptsize\bfseries] (a) at (2.1,-3.2) {Pruebas de\\aplicaciones};
+  \node[t,minimum width=2.3cm] (af) at (5.0,-2.2) {Funcionales};
+  \node[t,minimum width=2.3cm] (an) at (5.0,-4.0) {No funcionales};
+  \node[t,minimum width=2.1cm] (ns) at (7.9,-2.86) {Seguridad};
+  \node[t,minimum width=2.1cm] (nu) at (7.9,-3.52) {Usabilidad};
+  \node[t,minimum width=2.1cm] (nc) at (7.9,-4.18) {Compatibilidad};
+  \node[hoy,minimum width=2.1cm] (nr) at (7.9,-5.0) {Rendimiento};
+  \node[hoy,minimum width=2.2cm] (c) at (10.6,-4.67) {Carga (\textit{Load})};
+  \node[hoy,minimum width=2.2cm] (e) at (10.6,-5.33) {Estrés (\textit{Stress})};
+  \foreach \x/\y in {p/r,p/a,r/rc,r/rr,r/rs,a/af,a/an,an/ns,an/nu,an/nc,an/nr,nr/c,nr/e}
+    \draw[rama] (\x.east) -- ++(.3,0) |- (\y.west);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+{\small \textbf{Hoy}, en \textcolor{utpRojo}{\textbf{rojo}}: rendimiento de aplicaciones (carga y estrés) y rendimiento de red.}
+\end{frame}
+
+% 3
+\begin{frame}{Pruebas de aplicaciones: funcionales y no funcionales}
+\begin{columns}[T,onlytextwidth]
+\column{.40\textwidth}
+\begin{block}{Funcionales: ¿hace lo que debe?}
+\small Pides el menú de Café Nube y revisas que llegue.\par\medskip
+El resultado es \textbf{sí o no}.
+\end{block}
+\column{.56\textwidth}
+\begin{block}{No funcionales: ¿qué tan bien lo hace?}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.9cm}@{}}
+Seguridad & ¿Solo entra quien debe?\\
+Usabilidad & ¿Es fácil de usar?\\
+Compatibilidad & ¿Funciona en Chrome y en Safari?\\
+\textcolor{utpRojo}{\textbf{Rendimiento}} & ¿Responde rápido con 20 usuarios a la vez?\\
+\end{tabular}
+\end{block}
+\end{columns}
+\vspace{5mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.97\textwidth}{\centering\small \textbf{Diferencia:} la funcional revisa \textbf{qué hace} la aplicación; la no funcional, \textbf{qué tan bien} lo hace.\\Funcional: ¿llega el menú? No funcional: ¿llega rápido con 20 usuarios a la vez?}}
+\end{center}
+\end{frame}
+
+% 4
+\begin{frame}{Revisión: pruebas de rendimiento, carga y estrés}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize,xscale=.9]
+  \draw[eje] (0,0) -- (5,0) node[below left]{tiempo};
+  \draw[eje] (0,0) -- (0,2.6) node[above right]{usuarios a la vez};
+  \draw[dashed,utpGrisMedio] (0,1.2) -- (4.9,1.2) node[above left,text=utpGris]{lo que esperas: 20};
+  \draw[utpRojo,ultra thick] (0,0) -- (.6,1.2) -- (4.4,1.2) -- (4.7,0);
+\end{tikzpicture}
+\end{center}
+\begin{block}{Prueba de carga}
+\small Mandas la carga que \textbf{esperas}.\\
+\textbf{¿Aguanta lo normal?}
+\end{block}
+\column{.48\textwidth}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize,xscale=.9]
+  \draw[eje] (0,0) -- (5,0) node[below left]{tiempo};
+  \draw[eje] (0,0) -- (0,2.6) node[above right]{usuarios a la vez};
+  \draw[dashed,utpGrisMedio] (0,.5) -- (4.9,.5) node[above left,text=utpGris]{lo que esperas};
+  \draw[utpRojo,ultra thick] (0,0) -- (1,.5) -- (2,1) -- (3,1.6) -- (3.8,2.2);
+  \node[text=utpRojo,font=\Large] at (3.8,2.2) {\ding{55}};
+  \node[anchor=west,text=utpRojo] at (3.95,2.2) {se rompe};
+\end{tikzpicture}
+\end{center}
+\begin{block}{Prueba de estrés}
+\small Subes la carga hasta que \textbf{falle}.\\
+\textbf{¿Hasta dónde aguanta?}
+\end{block}
+\end{columns}
+\end{frame}
+
+% 5
+\begin{frame}[fragile]{Revisión: los tres números del rendimiento}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{\num{202} Peticiones por segundo}
+\small Cuántas atiende la aplicación en un segundo.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{\num{203} Tiempo de respuesta}
+\small Cuánto espera cada usuario. Miramos el \textbf{p95}.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{\num{204} Errores}
+\small Qué porcentaje de las peticiones falla.
+\end{block}
+\end{columns}
+\vspace{1mm}
+\begin{lstlisting}[style=terminal,basicstyle=\ttfamily\footnotesize\color{white}]
+ab -n 100 -c 10 http://rgapdemo-menu-cafe.vercel.app/
+\end{lstlisting}
+\begin{columns}[T,onlytextwidth]
+\column{.54\textwidth}
+\begin{lstlisting}[style=terminal,basicstyle=\ttfamily\footnotesize\color{white}]
+Time taken for tests:   1.000 seconds
+Complete requests:      100
+|Failed requests:        0|               (*\num{204}*)
+...
+|Requests per second:    100.00 [#/sec]|  (*\num{202}*)
+...
+  |95%    139|                           (*\num{203}*)
+\end{lstlisting}
+{\scriptsize Un ejemplo: tus números serán otros.}
+\column{.42\textwidth}
+\small
+\num{202} \textbf{100 por segundo}: atendió 100 peticiones en 1 segundo\par\smallskip
+\num{203} \textbf{p95 de 139 ms}: 95 de las 100 peticiones tardaron 139 ms o menos\par\smallskip
+\num{204} \textbf{0\% de errores}: fallaron 0 de las 100 peticiones
+\end{columns}
+\vspace{1mm}
+{\small \textbf{Hipótesis:} con \texttt{-c 10}, el p95 será menor que 300 ms y los errores, menos de 1\%.\par\smallskip
+\textbf{Conclusión:} en esta prueba \textcolor{okVerde}{\textbf{se cumple}}: 139 ms es menor que 300 ms.}
+\end{frame}
+
+% 6
+\begin{frame}[c]
+\begin{block}{Logro de la sesión}
+Al finalizar, podrás distinguir las pruebas \textbf{de red} de las pruebas \textbf{de aplicaciones}, leer el guion de una prueba de carga de \textbf{k6}, decir si un resultado \textbf{cumple una meta} y medir el rendimiento de la red con \textbf{ping} e \textbf{iperf3} entre dos máquinas virtuales de Google Cloud.
+\end{block}
+\end{frame}
+
+% 7
+\begin{frame}{Saberes previos}
+\begin{center}
+\begin{minipage}{.84\textwidth}
+\begin{block}{Responde con tus palabras}
+\begin{itemize}\setlength\itemsep{10pt}
+  \item En \texttt{ab -n 100 -c 10 URL}, ¿qué hacen \texttt{-n} y \texttt{-c}?
+  \item ¿Qué hace el comando \texttt{ping}?
+  \item ¿Qué diferencia hay entre una \textbf{región} y una \textbf{zona}?
+\end{itemize}
+\end{block}
+\end{minipage}
+\end{center}
+\end{frame}
+
+% 8
+\begin{frame}[c]{Utilidad de esta sesión}
+\begin{center}
+\begin{minipage}{.84\textwidth}
+{\large Antes de abrir tu API al público, puedes saber si aguantará a tus usuarios y cuántos son demasiados. Y si algo va lento, puedes medir la red para saber si el problema está ahí.}
+\end{minipage}
+\end{center}
+\end{frame}
+
+% 9
+\begin{frame}[c]
+\begin{center}
+{\Huge\bfseries\color{utpRojo} Pruebas de rendimiento\\[4mm]de aplicaciones}
+\end{center}
+\end{frame}
+
+% 10
+\begin{frame}{Cuatro herramientas, cuatro preguntas}
+\renewcommand{\arraystretch}{1.6}
+\begin{center}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{8.6cm}@{}}
+\toprule
+\multicolumn{2}{@{}l}{\textbf{\textcolor{utpRojo}{Rendimiento de aplicaciones}}}\\
+\textbf{Apache Bench} (\texttt{ab}) & ¿Cómo responde la API a muchas peticiones?\\
+\textbf{k6} & ¿La API cumple mi meta?\\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{\textcolor{utpRojo}{Rendimiento de red}}}\\
+\texttt{ping} & ¿Cuánto tarda un paquete en ir y volver?\\
+\textbf{iperf3} & ¿Cuántos datos por segundo pasan entre dos máquinas?\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+% 11
+\begin{frame}{Usuarios virtuales: k6 y Playwright}
+\small Un \textbf{usuario virtual} es un usuario simulado: un programa repite lo que haría una persona.
+
+\vspace{3mm}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm,minimum width=2.8cm] (k) at (0,0) {\textbf{k6}\\20 usuarios virtuales};
+  \node[vm,fill=okVerde!12,draw=okVerde] (a) at (9.4,0) {\textbf{API}\\en Cloud Run};
+  \draw[flecha] (k) -- node[above,font=\scriptsize\ttfamily]{GET /menu} (a);
+  \node[vm,minimum width=2.8cm] (p) at (0,-1.5) {\textbf{Playwright}\\1 usuario virtual};
+  \node[vm] (n) at (4.7,-1.5) {\textbf{Navegador}};
+  \node[vm,fill=okVerde!12,draw=okVerde] (w) at (9.4,-1.5) {\textbf{Web de}\\\textbf{Café Nube}};
+  \draw[flecha] (p) -- node[above,font=\scriptsize]{lo maneja} (n);
+  \draw[flecha] (n) -- node[above,font=\scriptsize]{clic en «+» de Latte} (w);
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{k6: muchos usuarios}
+\small Manda peticiones directo a la API, sin abrir un navegador. Se usa en pruebas de \textbf{carga y estrés}.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Playwright: un navegador}
+\small Abre la página, hace clic y revisa lo que aparece. Se usa sobre todo en pruebas \textbf{funcionales}.
+\end{block}
+\end{columns}
+\vspace{2mm}
+{\small Un navegador usa mucha más memoria que una petición. Para simular muchos usuarios, usamos \textbf{k6}.}
+\end{frame}
+
+% 12
+\begin{frame}[fragile]{k6: el guion de una prueba de carga}
+\begin{columns}[T,onlytextwidth]
+\column{.50\textwidth}
+\textbf{\scriptsize\texttt{carga.js}}
+\begin{lstlisting}
+import http from 'k6/http';
+import { sleep } from 'k6';
+
+export const options = {
+  vus: 20,                              (*\num{202}*)
+  duration: '30s',
+  thresholds: {                         (*\num{203}*)
+    http_req_duration: ['p(95)<300'],
+    http_req_failed: ['rate<0.01'],
+  },
+};
+
+export default function () {            (*\num{204}*)
+  http.get(`${__ENV.URL}/menu`);
+  sleep(1);
+}
+\end{lstlisting}
+\column{.46\textwidth}
+\begin{block}{\num{202} Cuántos usuarios y cuánto tiempo}
+\small 20 usuarios virtuales (\texttt{vus}) durante 30 segundos.
+\end{block}
+\begin{block}{\num{203} La meta}
+\small p95 de menos de 300 ms y menos de 1\% de errores (\texttt{0.01}).
+\end{block}
+\begin{block}{\num{204} Qué hace cada usuario}
+\small Pide el menú, espera 1 segundo y \textbf{repite}. \texttt{\_\_ENV.URL} es la URL de la API.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 13
+\begin{frame}{Pruebas de red}
+\small Una \textbf{prueba de red} revisa la comunicación entre máquinas: si se comunican, qué tan bien lo hacen y si solo pasa el tráfico permitido.
+
+\vspace{4mm}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm,minimum width=2.8cm] (a) at (0,0) {\textbf{Máquina A}};
+  \node[vm,minimum width=2.8cm,fill=okVerde!12,draw=okVerde] (b) at (8,0) {\textbf{Máquina B}};
+  \draw[latex-latex,ultra thick,utpRojo] (a) -- node[above,font=\scriptsize,text=black]{esto es lo que pruebas: la red} (b);
+\end{tikzpicture}
+\end{center}
+\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{Conectividad}
+\small \textbf{¿Se comunican?}\par\medskip
+Haces \texttt{ping} de A a B y revisas si B responde.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Rendimiento}
+\small \textbf{¿Qué tan bien?}\par\medskip
+Mides cuánto tarda un paquete o cuántos datos pasan por segundo.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Seguridad}
+\small \textbf{¿Solo pasa lo permitido?}\par\medskip
+Pruebas un puerto que el firewall debe bloquear.
+\end{block}
+\end{columns}
+\vspace{3mm}
+{\small Ahora veremos las de \textbf{rendimiento}.}
+\end{frame}
+
+% 14
+\begin{frame}[c]
+\begin{center}
+{\Huge\bfseries\color{utpRojo} Pruebas de rendimiento de red}
+\end{center}
+\end{frame}
+
+% 15
+\begin{frame}{Rendimiento de red: tres medidas}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{Latencia}
+\small ¿Cuánto tarda un paquete en \textbf{ir y volver}?\par\medskip
+Ejemplo: \textbf{150 ms}\par\medskip
+Se mide con \texttt{ping}.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Ancho de banda}
+\small ¿Cuántos datos pasan \textbf{por segundo}?\par\medskip
+Ejemplo: \textbf{1 Gbit/s}\par\medskip
+Se mide con \textbf{iperf3}.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Pérdida de paquetes}
+\small ¿Qué porcentaje de paquetes \textbf{no llega}?\par\medskip
+Ejemplo: \textbf{0\%}, lo ideal\par\medskip
+Se mide con \texttt{ping}.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 16
+\begin{frame}{¿Cuánto tarda en copiarse un archivo de 1 GB?}
+\begin{center}
+{\large 1 byte = 8 bits \quad$\rightarrow$\quad \textbf{1 GB = 8 Gbits}}
+\end{center}
+\vspace{4mm}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[anchor=east] at (-.1,0) {a 1 Gbit/s};
+  \fill[okVerde] (0,-.25) rectangle (.9,.25);
+  \node[anchor=west] at (1.0,0) {\textbf{8 segundos}};
+  \node[anchor=east] at (-.1,-1) {a 100 Mbits/s};
+  \fill[utpRojo] (0,-1.25) rectangle (9,-.75);
+  \node[anchor=west] at (9.1,-1) {\textbf{80 segundos}};
+\end{tikzpicture}
+\end{center}
+\vspace{4mm}
+{\small 1 Gbit/s son 1000 Mbits/s. Con \textbf{10 veces} menos ancho de banda, la copia tarda \textbf{10 veces} más.}
+\end{frame}
+
+% 17
+\begin{frame}[fragile]{iperf3: un servidor y un cliente}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm,minimum width=3.6cm,minimum height=1.1cm] (cli) at (0,0) {\textbf{2. El cliente manda datos}\\\ttfamily iperf3 -c 10.128.0.2};
+  \node[vm,minimum width=3.6cm,minimum height=1.1cm,fill=okVerde!12,draw=okVerde] (srv) at (8,0) {\textbf{1. El servidor espera}\\\ttfamily iperf3 -s};
+  \draw[flecha,ultra thick] (cli) -- node[above,font=\scriptsize]{datos durante 10 s} (srv);
+  \node[below,font=\scriptsize,text=utpGris] at (srv.south) {IP interna: 10.128.0.2};
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\begin{lstlisting}[style=terminal,basicstyle=\ttfamily\footnotesize\color{white}]
+[ ID] Interval           Transfer     |Bitrate|         Retr
+[  5]   0.00-10.00  sec  2.25 GBytes  |1.93 Gbits/sec|    0     sender
+\end{lstlisting}
+{\scriptsize Un ejemplo: tus números serán otros.}
+\vspace{3mm}
+
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.88\textwidth}{\centering\small Mira \texttt{Bitrate}: es el \textbf{ancho de banda}. Aquí pasaron 1.93 Gbits por segundo.}}
+\end{center}
+\end{frame}
+
+% 18
+\begin{frame}{La red en Google Cloud: misma zona y otra región}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm] (cc) at (0,0) {\textbf{cliente-cerca}};
+  \node[vm,fill=okVerde!12,draw=okVerde] (sv) at (3.6,0) {\textbf{servidor}};
+  \node[zona,fit=(cc)(sv),inner sep=7pt,label={[font=\scriptsize,text=utpGris]above:us-central1-a (Iowa)}] {};
+  \node[vm] (cl) at (10.2,0) {\textbf{cliente-lejos}};
+  \node[zona,fit=(cl),inner sep=7pt,label={[font=\scriptsize,text=utpGris]above:southamerica-west1-a (Santiago)}] {};
+  \draw[flecha] (cc) -- (sv);
+  \draw[flecha] (cl) -- node[above,font=\scriptsize]{miles de km} (sv);
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\renewcommand{\arraystretch}{1.35}
+\small
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textbf{cliente-cerca} & \textbf{cliente-lejos}\\
+\midrule
+Latencia (\texttt{ping}) & 0.3 ms & 150 ms\\
+Ancho de banda (iperf3) & 1.93 Gbits/s & 300 Mbits/s\\
+\rowcolor{utpGrisClaro} Copiar un archivo de 1 GB & \textbf{unos 4 segundos} & \textbf{unos 27 segundos}\\
+\bottomrule
+\end{tabular}
+
+{\scriptsize Un ejemplo: tus números serán otros.}
+\end{center}
+\vspace{1mm}
+{\small \textbf{Por qué:} el cliente manda una parte de los datos y espera la confirmación del servidor para seguir. Si está lejos, la confirmación tarda más. En esta prueba, por eso pasan menos datos por segundo.}
+\end{frame}
+
+% 19
+\begin{frame}{Performance Dashboard: la red, medida por Google}
+\begin{columns}[T,onlytextwidth]
+\column{.44\textwidth}
+\begin{block}{Qué es}
+\small Un panel del \textbf{rendimiento de red}: muestra la \textbf{latencia} y la \textbf{pérdida de paquetes} entre las zonas de Google Cloud. Google las mide por ti.
+\end{block}
+\begin{exampleblock}{Para qué sirve}
+\small Tu app va lenta: ¿es la red de Google? Si el panel se ve normal, sigue buscando, por ejemplo, en tu app.
+\end{exampleblock}
+\begin{block}{Dónde está}
+\small Busca \textbf{Performance Dashboard} en la consola y abre la pestaña \textbf{Google Cloud}.
+\end{block}
+\column{.52\textwidth}
+\begin{center}
+\textbf{\small Latencia entre regiones}\par\medskip
+\begin{tikzpicture}[font=\scriptsize]
+  \node[anchor=east] at (-.1,0) {Iowa};
+  \node[anchor=east] at (-.1,-1) {Santiago};
+  \node[anchor=south] at (1.2,.5) {Iowa};
+  \node[anchor=south] at (3.6,.5) {Santiago};
+  \fill[okVerde!25] (0,-.5) rectangle (2.4,.5); \node at (1.2,0) {menos de 1 ms};
+  \fill[utpRojo!30] (2.4,-.5) rectangle (4.8,.5); \node at (3.6,0) {\textbf{150 ms}};
+  \fill[utpRojo!30] (0,-1.5) rectangle (2.4,-.5); \node at (1.2,-1) {\textbf{150 ms}};
+  \fill[okVerde!25] (2.4,-1.5) rectangle (4.8,-.5); \node at (3.6,-1) {menos de 1 ms};
+\end{tikzpicture}\par\medskip
+{\scriptsize Un ejemplo simplificado. En la consola, Iowa es \texttt{us-central1} y Santiago es \texttt{southamerica-west1}.}
+\end{center}
+\vspace{2mm}
+{\small Compara ese número con tu \texttt{ping} desde \texttt{cliente-lejos}: deberían parecerse.}
+\end{columns}
+\end{frame}
+
+% 20
+\begin{frame}{Cierre: preguntas para comprobar}
+\begin{block}{Responde con tus palabras}
+\small
+1. ¿Qué tipo de prueba es cada una? \textbf{a)} Pides el menú y revisas que llegue. \textbf{b)} k6 sube hasta 200 usuarios. \textbf{c)} Haces \texttt{ping} para saber si una máquina responde. \textbf{d)} Mides con iperf3 cuántos datos pasan por segundo.\\\medskip
+2. En \texttt{carga.js}, ¿qué significan \texttt{vus: 20}, \texttt{duration: '30s'} y \texttt{'p(95)<300'}?\\\medskip
+3. ¿Qué mide \texttt{ping}? ¿Qué mide iperf3? ¿Cuánto tarda en copiarse un archivo de 1 GB a 2 Gbits/s?
+\end{block}
+\end{frame}
+
+% 21
+\begin{frame}{Referencias}
+\scriptsize
+\begin{itemize}\setlength\itemsep{4pt}
+  \item k6: \texttt{grafana.com/docs/k6}.
+  \item Playwright: \texttt{playwright.dev}.
+  \item Apache Bench: \texttt{httpd.apache.org/docs/2.4/programs/ab.html}.
+  \item iperf3: \texttt{software.es.net/iperf}.
+  \item Performance Dashboard: \texttt{cloud.google.com/network-intelligence-center/docs/performance-dashboard}.
+  \item Material previo del curso: Sesión 19 (VPC, IP interna y firewall), Sesión 31 (Cloud Run y Apache Bench) y Sesión 32 (pruebas de rendimiento).
+  \item Las respuestas de las preguntas están en \texttt{../respuestas.md}.
+\end{itemize}
+\end{frame}
+
+\end{document}

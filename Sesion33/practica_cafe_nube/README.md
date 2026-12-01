@@ -1,14 +1,14 @@
 # Práctica: ¿cuánto aguanta Café Nube? Carga, estrés y red
 
-**Sesión 32 · Pruebas de rendimiento: carga, estrés y red**
+**Sesión 33 · Pruebas de rendimiento: aplicaciones y red**
 
 ## El caso
 
-En la Sesión 31 subiste la API de Café Nube a Cloud Run y la mediste con Apache Bench. Hoy respondes tres preguntas con números:
+En la Sesión 31 subiste la API de Café Nube a Cloud Run y la mediste con Apache Bench. Hoy respondes tres preguntas con números. Las dos primeras son pruebas de **rendimiento de aplicaciones**; la tercera, de **rendimiento de red**:
 
 1. **Prueba de carga:** con 20 usuarios a la vez, ¿cumple la meta? La meta: 95 de cada 100 peticiones en menos de **300 ms** y menos del **1 %** con error.
 2. **Prueba de estrés:** si los usuarios suben hasta 200 a la vez, ¿dónde se rompe?
-3. **Prueba de red:** entre dos máquinas virtuales, ¿cuántos datos pasan por segundo? ¿Cambia si la otra máquina está lejos?
+3. **Prueba de rendimiento de red:** entre dos máquinas virtuales, ¿cuántos datos pasan por segundo? ¿Cambia si la otra máquina está lejos?
 
 ```
                         ┌── ab y k6 ────> Cloud Run (cafe-api) ──> Cloud Run > Métricas
@@ -32,7 +32,7 @@ Cloud Shell (gcloud) ───┤
 
 ```javascript
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { sleep } from 'k6';
 
 export const options = {
   vus: 20,
@@ -44,8 +44,7 @@ export const options = {
 };
 
 export default function () {
-  const res = http.get(`${__ENV.URL}/menu`);
-  check(res, { 'responde 200': (r) => r.status === 200 });
+  http.get(`${__ENV.URL}/menu`);
   sleep(1);
 }
 ```
@@ -57,7 +56,6 @@ export default function () {
 | `thresholds` | La **meta**. Si no se cumple, k6 marca la prueba con ✗. |
 | `export default function` | Lo que hace **cada usuario**, una y otra vez, hasta que termina la prueba. |
 | `__ENV.URL` | La URL de tu API. Se la pasas al correr k6 con `-e URL=...`. |
-| `check(...)` | Revisa que cada respuesta sea `200`. |
 | `sleep(1)` | El usuario espera 1 segundo antes de volver a pedir, como alguien que lee el menú. |
 
 ### `estres.js`
@@ -90,7 +88,7 @@ Necesitas un **proyecto de Google Cloud** donde puedas crear recursos.
 
 ```bash
 git clone https://github.com/rgap/rgap-Integracion-de-Servicios-Cloud-Gcp-Agosto2026.git
-cd rgap-Integracion-de-Servicios-Cloud-Gcp-Agosto2026/Sesion32/practica_cafe_nube
+cd rgap-Integracion-de-Servicios-Cloud-Gcp-Agosto2026/Sesion33/practica_cafe_nube
 ```
 
 3. Habilita las APIs que vas a usar. Si aparece **Autorizar Cloud Shell**, haz clic en **Autorizar**:
@@ -131,7 +129,7 @@ curl $CR/menu
 [{"nombre":"Americano","precio":8},{"nombre":"Capuchino","precio":10},{"nombre":"Latte","precio":12}]
 ```
 
-**Por qué:** ese `curl` es una **prueba funcional**: responde «¿hace lo que debe?». Devuelve el menú, así que sí. Las pruebas de hoy son **no funcionales**: «¿qué tan bien lo hace con muchos usuarios?». Con `--max-instances 1`, Cloud Run usa **una sola instancia**: así el punto de quiebre llega antes y cuesta menos.
+**Por qué:** ese `curl` es una **prueba funcional** de la aplicación: responde «¿hace lo que debe?». Devuelve el menú, así que sí. Las pruebas de carga y de estrés también son de la aplicación, pero **no funcionales**, de **rendimiento**: «¿qué tan bien responde con muchos usuarios?». Con `--max-instances 1`, Cloud Run usa **una sola instancia**: así el punto de quiebre llega antes y cuesta menos.
 
 ---
 
@@ -172,9 +170,6 @@ La primera vez descarga la imagen. Después, la prueba dura 30 segundos.
 
   █ TOTAL RESULTS
 
-    checks_succeeded...: 100.00% 540 out of 540
-    ✓ responde 200
-
     HTTP
     http_req_duration..............: avg=121.3ms min=98.2ms med=115.4ms max=1.31s p(90)=135.1ms p(95)=142.6ms
     http_req_failed................: 0.00%  0 out of 540
@@ -208,7 +203,7 @@ docker run --rm -i grafana/k6 run -e URL=$CR - < estres.js
 Mientras corre, k6 muestra cuántos usuarios hay en ese momento:
 
 ```text
-running (1m05.0s), 052/200 VUs, 41230 complete and 0 interrupted iterations
+running (1m05.0s), 058/200 VUs, 13020 complete and 0 interrupted iterations
 ```
 
 **Qué podrías ver** al final (tus números serán otros):
@@ -217,32 +212,28 @@ running (1m05.0s), 052/200 VUs, 41230 complete and 0 interrupted iterations
   █ THRESHOLDS
 
     http_req_duration
-    ✗ 'p(95)<300' p(95)=1.21s
+    ✗ 'p(95)<300' p(95)=810ms
 
     http_req_failed
-    ✗ 'rate<0.01' rate=6.84%
+    ✗ 'rate<0.01' rate=2.70%
 
   █ TOTAL RESULTS
 
-    checks_succeeded...: 93.15% 152400 out of 163600
-    ✗ responde 200
-      ↳  93% — ✓ 152400 / ✗ 11200
-
     HTTP
-    http_req_duration..............: avg=402.5ms min=95.1ms med=231.7ms max=10.2s p(90)=930.4ms p(95)=1.21s
-    http_req_failed................: 6.84%  11200 out of 163600
-    http_reqs......................: 163600 1258.4/s
+    http_req_duration..............: avg=150.2ms min=98.1ms med=125.3ms max=10.2s p(90)=240.4ms p(95)=810ms
+    http_req_failed................: 2.70%  1640 out of 60670
+    http_reqs......................: 60670  466.7/s
 
 level=error msg="thresholds on metrics 'http_req_duration, http_req_failed' have been crossed"
 ```
 
-**Qué significa:** con muchos usuarios, la única instancia ya no da abasto. Las peticiones **esperan más** (el p95 pasó de 300 ms) y algunas **fallan**. Esos fallos suelen ser el error **`429`**: Cloud Run llegó a su máximo de instancias, `1`, y no tiene dónde atender la petición.
+**Qué significa:** con muchos usuarios, la única instancia ya no da abasto. Las peticiones **esperan más** (el p95 superó los 300 ms de la meta) y algunas **fallan**. Esos fallos suelen ser el error **`429`**: Cloud Run llegó a su máximo de instancias, `1`, y no tiene dónde atender la petición.
 
-Ahora mira **Cloud Run > cafe-api > Métricas**. Puede tardar un par de minutos en aparecer:
+El resultado de k6 junta **toda** la prueba, de 0 a 200 usuarios. No te dice en qué momento se rompió. Para eso, mira **Cloud Run > cafe-api > Métricas**. Puede tardar un par de minutos en aparecer:
 
 | Gráfico | Qué ves |
 | --- | --- |
-| **Cantidad de solicitudes** (*Request count*) | Las peticiones por segundo. Si hubo fallos, aparece una línea de `4xx`. |
+| **Cantidad de solicitudes** (*Request count*) | Las peticiones por segundo. Si hubo fallos, aparece una línea de `4xx` o `5xx`. |
 | **Latencias de solicitudes** (*Request latencies*) | El tiempo de respuesta, que sube con los usuarios. |
 | **Cantidad de instancias de contenedor** (*Container instance count*) | Siempre 1: es el máximo que le diste. |
 | **Uso de CPU del contenedor** (*Container CPU utilization*) | Cerca del 100 %: la instancia está al límite. |
@@ -253,9 +244,9 @@ Ahora mira **Cloud Run > cafe-api > Métricas**. Puede tardar un par de minutos 
 
 ---
 
-## Prueba 4. Prueba de red con iperf3 y ping
+## Prueba 4. Prueba de rendimiento de red con ping e iperf3
 
-Ahora mides **la red**, no la API. Creas tres máquinas virtuales: dos en la **misma zona** y una en **otra región**, en Santiago de Chile.
+Ahora mides el rendimiento de **la red**, no el de la API. Creas tres máquinas virtuales: dos en la **misma zona** y una en **otra región**, en Santiago de Chile.
 
 ```bash
 gcloud compute instances create servidor cliente-cerca --zone us-central1-a --machine-type e2-medium
@@ -376,13 +367,13 @@ Si tu consola está en español, esos nombres pueden salir traducidos.
 
 ## Resumen
 
-| Prueba | Pregunta | Herramienta | Dónde lo ves en Google Cloud |
-| --- | --- | --- | --- |
-| 1 | ¿Hace lo que debe? (funcional) | `curl` | — |
-| 2 | ¿Cumple la meta con 20 usuarios? (carga) | `ab` y k6 con `carga.js` | Cloud Run > Métricas |
-| 3 | ¿Dónde se rompe? (estrés) | k6 con `estres.js` | Cloud Run > Métricas |
-| 4 | ¿Qué tan rápida es la red entre VMs? | `ping` e `iperf3` | Compute Engine |
-| 5 | ¿Cómo está la red de Google? | — | Performance Dashboard |
+| Prueba | Tipo | Pregunta | Herramienta | Dónde lo ves en Google Cloud |
+| --- | --- | --- | --- | --- |
+| 1 | Aplicación: funcional | ¿Hace lo que debe? | `curl` | — |
+| 2 | Aplicación: rendimiento (carga) | ¿Cumple la meta con 20 usuarios? | `ab` y k6 con `carga.js` | Cloud Run > Métricas |
+| 3 | Aplicación: rendimiento (estrés) | ¿Dónde se rompe? | k6 con `estres.js` | Cloud Run > Métricas |
+| 4 | Red: rendimiento | ¿Qué tan rápida es la red entre VMs? | `ping` e `iperf3` | Compute Engine |
+| 5 | Red: rendimiento | ¿Qué latencia mide Google en su red? | — | Performance Dashboard |
 
 ---
 
@@ -391,7 +382,7 @@ Si tu consola está en español, esos nombres pueden salir traducidos.
 | Lo que ves | Qué hacer |
 | --- | --- |
 | `curl`, `ab` o k6 no encuentran la URL | Cloud Shell se reinició y perdió las variables: vuelve a escribir `CR=…` e `IMAGEN=…` |
-| `carga.js: No such file or directory`, o k6 se queda esperando | Estás en otra carpeta o falta el `<`: entra a `Sesion32/practica_cafe_nube` y revisa `- < carga.js` |
+| `carga.js: No such file or directory`, o k6 se queda esperando | Estás en otra carpeta o falta el `<`: entra a `Sesion33/practica_cafe_nube` y revisa `- < carga.js` |
 | k6: todas las peticiones fallan | Revisa que `$CR` no termine en `/`: el guion ya agrega `/menu` |
 | `iperf3: error - unable to connect to server` | El servidor no está corriendo (`iperf3 -s`) o la IP no es la **interna** de `servidor` |
 | `iperf3: error - the server is busy running a test` | Otro cliente está midiendo. Espera a que termine y repite |

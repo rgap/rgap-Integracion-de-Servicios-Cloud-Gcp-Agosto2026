@@ -1,7 +1,7 @@
 // Prueba de carga: 20 usuarios a la vez durante 30 segundos.
 // Cada usuario pide el menú, espera 1 segundo y vuelve a pedirlo.
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { sleep } from 'k6';
 
 export const options = {
   vus: 20,
@@ -14,7 +14,6 @@ export const options = {
 };
 
 export default function () {
-  const res = http.get(`${__ENV.URL}/menu`);
-  check(res, { 'responde 200': (r) => r.status === 200 });
+  http.get(`${__ENV.URL}/menu`);
   sleep(1);
 }

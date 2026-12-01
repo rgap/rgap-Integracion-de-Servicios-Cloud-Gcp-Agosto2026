@@ -1,7 +1,6 @@
 // Prueba de estrés: sube de 0 a 200 usuarios a la vez, hasta ver dónde se rompe.
 // Sin pausa: cada usuario vuelve a pedir el menú apenas recibe la respuesta.
 import http from 'k6/http';
-import { check } from 'k6';
 
 export const options = {
   // Cada etapa lleva los usuarios, poco a poco, hasta el número de target.
@@ -20,6 +19,5 @@ export const options = {
 };
 
 export default function () {
-  const res = http.get(`${__ENV.URL}/menu`);
-  check(res, { 'responde 200': (r) => r.status === 200 });
+  http.get(`${__ENV.URL}/menu`);
 }
