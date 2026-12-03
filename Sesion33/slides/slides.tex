@@ -409,72 +409,6 @@ Se mide con \texttt{ping}.
 \end{frame}
 
 % 18
-\begin{frame}{La red en Google Cloud: misma zona y otra región}
-\begin{center}
-\begin{tikzpicture}[font=\small]
-  \node[vm] (cc) at (0,0) {\textbf{cliente-cerca}};
-  \node[vm,fill=okVerde!12,draw=okVerde] (sv) at (3.6,0) {\textbf{servidor}};
-  \node[zona,fit=(cc)(sv),inner sep=7pt,label={[font=\scriptsize,text=utpGris]above:us-central1-a (Iowa)}] {};
-  \node[vm] (cl) at (10.2,0) {\textbf{cliente-lejos}};
-  \node[zona,fit=(cl),inner sep=7pt,label={[font=\scriptsize,text=utpGris]above:southamerica-west1-a (Santiago)}] {};
-  \draw[flecha] (cc) -- (sv);
-  \draw[flecha] (cl) -- node[above,font=\scriptsize]{miles de km} (sv);
-\end{tikzpicture}
-\end{center}
-\vspace{2mm}
-\renewcommand{\arraystretch}{1.35}
-\small
-\begin{center}
-\begin{tabular}{@{}lcc@{}}
-\toprule
- & \textbf{cliente-cerca} & \textbf{cliente-lejos}\\
-\midrule
-Latencia (\texttt{ping}) & 0.3 ms & 150 ms\\
-Ancho de banda (iperf3) & 1.93 Gbits/s & 300 Mbits/s\\
-\rowcolor{utpGrisClaro} Copiar un archivo de 1 GB & \textbf{unos 4 segundos} & \textbf{unos 27 segundos}\\
-\bottomrule
-\end{tabular}
-
-{\scriptsize Un ejemplo: tus números serán otros.}
-\end{center}
-\vspace{1mm}
-{\small \textbf{Por qué:} el cliente manda una parte de los datos y espera la confirmación del servidor para seguir. Si está lejos, la confirmación tarda más. En esta prueba, por eso pasan menos datos por segundo.}
-\end{frame}
-
-% 19
-\begin{frame}{Performance Dashboard: la red, medida por Google}
-\begin{columns}[T,onlytextwidth]
-\column{.44\textwidth}
-\begin{block}{Qué es}
-\small Un panel del \textbf{rendimiento de red}: muestra la \textbf{latencia} y la \textbf{pérdida de paquetes} entre las zonas de Google Cloud. Google las mide por ti.
-\end{block}
-\begin{exampleblock}{Para qué sirve}
-\small Tu app va lenta: ¿es la red de Google? Si el panel se ve normal, sigue buscando, por ejemplo, en tu app.
-\end{exampleblock}
-\begin{block}{Dónde está}
-\small Busca \textbf{Performance Dashboard} en la consola y abre la pestaña \textbf{Google Cloud}.
-\end{block}
-\column{.52\textwidth}
-\begin{center}
-\textbf{\small Latencia entre regiones}\par\medskip
-\begin{tikzpicture}[font=\scriptsize]
-  \node[anchor=east] at (-.1,0) {Iowa};
-  \node[anchor=east] at (-.1,-1) {Santiago};
-  \node[anchor=south] at (1.2,.5) {Iowa};
-  \node[anchor=south] at (3.6,.5) {Santiago};
-  \fill[okVerde!25] (0,-.5) rectangle (2.4,.5); \node at (1.2,0) {menos de 1 ms};
-  \fill[utpRojo!30] (2.4,-.5) rectangle (4.8,.5); \node at (3.6,0) {\textbf{150 ms}};
-  \fill[utpRojo!30] (0,-1.5) rectangle (2.4,-.5); \node at (1.2,-1) {\textbf{150 ms}};
-  \fill[okVerde!25] (2.4,-1.5) rectangle (4.8,-.5); \node at (3.6,-1) {menos de 1 ms};
-\end{tikzpicture}\par\medskip
-{\scriptsize Un ejemplo simplificado. En la consola, Iowa es \texttt{us-central1} y Santiago es \texttt{southamerica-west1}.}
-\end{center}
-\vspace{2mm}
-{\small Compara ese número con tu \texttt{ping} desde \texttt{cliente-lejos}: deberían parecerse.}
-\end{columns}
-\end{frame}
-
-% 20
 \begin{frame}{Cierre: preguntas para comprobar}
 \begin{block}{Responde con tus palabras}
 \small
@@ -484,7 +418,7 @@ Ancho de banda (iperf3) & 1.93 Gbits/s & 300 Mbits/s\\
 \end{block}
 \end{frame}
 
-% 21
+% 19
 \begin{frame}{Referencias}
 \scriptsize
 \begin{itemize}\setlength\itemsep{4pt}
@@ -492,7 +426,6 @@ Ancho de banda (iperf3) & 1.93 Gbits/s & 300 Mbits/s\\
   \item Playwright: \texttt{playwright.dev}.
   \item Apache Bench: \texttt{httpd.apache.org/docs/2.4/programs/ab.html}.
   \item iperf3: \texttt{software.es.net/iperf}.
-  \item Performance Dashboard: \texttt{cloud.google.com/network-intelligence-center/docs/performance-dashboard}.
   \item Material previo del curso: Sesión 19 (VPC, IP interna y firewall), Sesión 31 (Cloud Run y Apache Bench) y Sesión 32 (pruebas de rendimiento).
   \item Las respuestas de las preguntas están en \texttt{../respuestas.md}.
 \end{itemize}

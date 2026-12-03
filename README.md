@@ -39,3 +39,4 @@ Material de las sesiones en formato PDF.
 | 16 | 31 | App Engine, Cloud Run y pruebas de carga | [Ver slides](http://rgap.github.io/rgap-Integracion-de-Servicios-Cloud-Gcp-Agosto2026/Sesion31/slides/build/slides.pdf) |
 | 16 | 32 | Introducción a las pruebas de rendimiento | [Ver slides](http://rgap.github.io/rgap-Integracion-de-Servicios-Cloud-Gcp-Agosto2026/Sesion32/slides/build/slides.pdf) |
 | 17 | 33 | Pruebas de rendimiento: aplicaciones y red | [Ver slides](http://rgap.github.io/rgap-Integracion-de-Servicios-Cloud-Gcp-Agosto2026/Sesion33/slides/build/slides.pdf) |
+| 17 | 34 | Terraform, BigQuery ML y un chatbot con RAG | [Ver slides](http://rgap.github.io/rgap-Integracion-de-Servicios-Cloud-Gcp-Agosto2026/Sesion34/slides/build/slides.pdf) |

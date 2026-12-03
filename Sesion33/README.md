@@ -1,6 +1,6 @@
 # Sesión 33 — Pruebas de rendimiento: aplicaciones y red
 
-Presentación de **21 diapositivas** para una clase de 80 minutos: revisión, logro, saberes previos, utilidad, teoría, cierre y referencias. Las diapositivas **no tienen práctica**; la guía de la carpeta `practica_cafe_nube/` queda aparte. Es nivel principiante: una idea por diapositiva y poco texto.
+Presentación de **19 diapositivas** para una clase de 80 minutos: revisión, logro, saberes previos, utilidad, teoría, cierre y referencias. Las diapositivas **no tienen práctica**; la guía de la carpeta `practica_cafe_nube/` queda aparte. Es nivel principiante: una idea por diapositiva y poco texto.
 
 Empieza con un **mapa de las pruebas**, que ordena toda la sesión. En rojo está lo que se prueba hoy: el rendimiento de aplicaciones (carga y estrés) y el rendimiento de red.
 
@@ -38,8 +38,6 @@ Los saberes previos son tres preguntas: qué hacen `-n` y `-c` en `ab`, qué hac
 2. **Tres medidas.** Latencia, ancho de banda y pérdida de paquetes, con un ejemplo de cada una.
 3. **Copiar un archivo de 1 GB.** Bits y bytes: 8 segundos a 1 Gbit/s y 80 segundos a 100 Mbits/s.
 4. **iperf3.** Un servidor que espera y un cliente que manda datos. Solo se lee `Bitrate`.
-5. **Misma zona y otra región.** Latencia, ancho de banda y cuánto tarda en copiarse 1 GB en cada caso.
-6. **Performance Dashboard.** Qué es, para qué sirve y dónde está.
 
 - [Diapositivas PDF](slides/build/S33.pdf)
 - [Fuente editable LaTeX](slides/slides.tex)
@@ -74,9 +72,9 @@ Termina con un reto: repetir la prueba de estrés con `--max-instances 3`. La so
 | --- | --- | ---: |
 | Mapa, pruebas de aplicaciones y revisión | 1–5 | 15 |
 | Logro, saberes previos y utilidad | 6–8 | 8 |
-| Teoría: herramientas, usuarios virtuales y k6 | 9–12 | 20 |
-| Teoría: pruebas de red | 13–19 | 30 |
-| Cierre | 20–21 | 7 |
+| Teoría: herramientas, usuarios virtuales y k6 | 9–12 | 22 |
+| Teoría: pruebas de red | 13–17 | 25 |
+| Cierre | 18–19 | 10 |
 
 ## Compilar
 

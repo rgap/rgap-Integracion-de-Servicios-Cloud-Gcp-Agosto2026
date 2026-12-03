@@ -1,0 +1,766 @@
+% Motor: XeLaTeX. Sesión 34 - material docente UTP.
+% Estructura docente de la Sesión 33.
+\documentclass[aspectratio=169,10pt,c]{beamer}
+\input{../../Sesion09/slides/header.tex}
+\graphicspath{{assets/}{../../Sesion05/slides/assets/}}
+\usepackage{colortbl}
+\usepackage{listings}
+\usepackage{pifont}
+\usepackage{upquote}
+\definecolor{okVerde}{HTML}{2E7D32}
+\definecolor{iaMorado}{HTML}{6A4FC4}
+\definecolor{iaAzul}{HTML}{2F6FC0}
+% Código: fondo gris y palabras clave en rojo.
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{utpGrisClaro},
+  frame=none,aboveskip=4pt,belowskip=4pt,showstringspaces=false,
+  columns=fullflexible,keepspaces=true,breaklines=true,upquote=true,
+  keywordstyle=\color{utpRojo}\bfseries,
+  xleftmargin=5pt,xrightmargin=5pt,framesep=5pt,escapeinside={(*}{*)}}
+% Un archivo de Terraform.
+\lstdefinestyle{hcl}{keywords={provider,resource}}
+% Una consulta de BigQuery.
+\lstdefinestyle{sql}{keywords={CREATE,MODEL,OPTIONS,AS,SELECT,FROM}}
+% Una terminal: fondo oscuro, sin colorear palabras. Lo que va entre | | se resalta.
+\lstdefinestyle{terminal}{basicstyle=\ttfamily\scriptsize\color{white},backgroundcolor=\color{utpNegro},
+  keywords={},upquote=true,moredelim=[is][\color{yellow}\bfseries]{|}{|}}
+\newcommand{\num}[1]{\textcolor{utpRojo}{\ding{#1}}}
+\newcommand{\si}{\textcolor{okVerde}{\ding{51}}}
+\usetikzlibrary{positioning,fit}
+
+\title{Integración de Servicios Cloud GCP}
+\subtitle{Terraform, BigQuery ML y un chatbot con RAG}
+\date{Semana 17 - Sesión 34}
+\author{Rel Guzman}
+
+\tikzset{
+ vm/.style={draw=utpRojo,thick,rounded corners=3pt,fill=utpGrisClaro,align=center,font=\scriptsize,minimum width=2.0cm,minimum height=.8cm},
+ zona/.style={draw=utpGrisMedio,dashed,rounded corners=4pt},
+ flecha/.style={-latex,thick},
+ doble/.style={latex-latex,thick},
+ pieza/.style={draw=utpGrisMedio,thick,rounded corners=4pt,fill=white,align=center,font=\scriptsize,minimum height=1.0cm,text width=4.6cm},
+ eje/.style={-latex,thick,utpGris},
+}
+
+\begin{document}
+
+{\setbeamertemplate{footline}{}\maketitle}
+
+% 2
+\begin{frame}{Revisión: pruebas de red}
+\small Una \textbf{prueba de red} revisa la comunicación entre dos máquinas.
+\vspace{2mm}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm,minimum width=2.6cm] (a) at (0,0) {\textbf{Máquina A}};
+  \node[vm,minimum width=2.6cm,fill=okVerde!12,draw=okVerde] (b) at (7,0) {\textbf{Máquina B}};
+  \draw[latex-latex,ultra thick,utpRojo] (a) -- node[above,font=\scriptsize,text=black]{la red} (b);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{Conectividad}
+\small ¿Se comunican?
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Rendimiento}
+\small ¿Qué tan bien? \textbf{Lo de hoy.}
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Seguridad}
+\small ¿Solo pasa lo permitido?
+\end{block}
+\end{columns}
+\vspace{3mm}
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Medida de rendimiento} & \textbf{Pregunta} & \textbf{Herramienta}\\
+\midrule
+Latencia & ¿Cuánto tarda un paquete en ir y volver? & \texttt{ping}\\
+Ancho de banda & ¿Cuántos datos pasan por segundo? & \texttt{iperf3}\\
+Pérdida de paquetes & ¿Qué porcentaje no llega? & \texttt{ping}\\
+\bottomrule
+\end{tabular}
+\end{center}
+\end{frame}
+
+% 3
+\begin{frame}{Revisión: las tres VMs, en una sola VPC}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm,minimum width=2.6cm] (cc) at (0,0) {\textbf{cliente-cerca}\\\ttfamily 10.128.0.3};
+  \node[vm,minimum width=2.6cm,fill=okVerde!12,draw=okVerde] (sv) at (3.6,0) {\textbf{servidor}\\\ttfamily 10.128.0.2};
+  \node[zona,fit=(cc)(sv),inner sep=9pt,label={[font=\scriptsize,align=center]above:\textbf{us-central1} (Iowa)\\subred \texttt{10.128.0.0/20}}] (iowa) {};
+  \node[vm,minimum width=2.6cm] (cl) at (9.6,0) {\textbf{cliente-lejos}\\\ttfamily 10.194.0.2};
+  \node[zona,fit=(cl),inner sep=9pt,label={[font=\scriptsize,align=center]above:\textbf{southamerica-west1} (Santiago)\\subred \texttt{10.194.0.0/20}}] (stgo) {};
+  \draw[flecha] (cc) -- (sv);
+  \draw[flecha] (cl) -- node[below,font=\scriptsize]{por la IP interna} (sv);
+  \draw[utpRojo,thick,rounded corners=6pt] (-1.9,-1.75) rectangle (11.5,2.05);
+  \node[font=\small\bfseries,text=utpRojo] at (4.8,-1.35) {VPC \texttt{default}: una sola red, global};
+\end{tikzpicture}
+\end{center}
+\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{La VPC es global}
+\small Una sola red para todas las regiones. Las tres VMs están dentro.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Cada región tiene su subred}
+\small Por eso la IP de \texttt{cliente-lejos} empieza con \texttt{10.194} y las de Iowa con \texttt{10.128}.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 4
+\begin{frame}[fragile]{Revisión: lo que muestra iperf3, completo}
+\small Desde \texttt{cliente-lejos} (Santiago) mides la red hasta \texttt{servidor} (Iowa). \texttt{10.128.0.2} es la \textbf{IP interna de \texttt{servidor}}.
+\begin{lstlisting}[style=terminal]
+$ iperf3 -c 10.128.0.2
+Connecting to host 10.128.0.2, port 5201
+[  5] local 10.194.0.2 port 45678 connected to 10.128.0.2 port 5201
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.00   sec  22.5 MBytes   189 Mbits/sec   12   3.05 MBytes     (*\num{202}*)
+[  5]   1.00-2.00   sec  35.0 MBytes   294 Mbits/sec    0   5.40 MBytes
+  ...
+[  5]   9.00-10.00  sec  36.2 MBytes   304 Mbits/sec    0   5.40 MBytes
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+|[  5]   0.00-10.00  sec   347 MBytes   291 Mbits/sec   12             sender|   (*\num{203}*)
+[  5]   0.00-10.15  sec   345 MBytes   285 Mbits/sec                  receiver
+iperf Done.
+\end{lstlisting}
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\begin{block}{\num{202} Arriba: segundo a segundo}
+\small Una línea por cada segundo, durante 10 segundos.
+\end{block}
+\column{.50\textwidth}
+\begin{block}{\num{203} Abajo: el resumen}
+\small Mira la línea \texttt{sender} y anota su \textbf{Bitrate}: \textbf{291 Mbits/s}. Es el \textbf{ancho de banda}.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 5
+\begin{frame}{Revisión: las tres columnas que importan}
+\small En la línea \texttt{sender} del ejemplo:
+\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{Transfer}
+\small Cuántos datos pasaron.\par\medskip
+{\large\bfseries 347 MBytes}\par\smallskip
+en 10 segundos
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Bitrate}
+\small Cuántos datos pasan \textbf{por segundo}: el ancho de banda.\par\medskip
+{\large\bfseries\color{utpRojo} 291 Mbits/s}
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Retr}
+\small Paquetes que se mandaron \textbf{otra vez} porque no llegaron.\par\medskip
+{\large\bfseries 12}\par\smallskip
+pocos; lo ideal es 0
+\end{block}
+\end{columns}
+\vspace{5mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small El resto (el puerto 5201, \texttt{Cwnd}, la línea \texttt{receiver}) no lo necesitas para evaluar la red.}}
+\end{center}
+\end{frame}
+
+% 6
+\begin{frame}{Revisión: ¿cómo evaluar la red entre dos regiones?}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm] (cc) at (0,0) {\textbf{cliente-cerca}};
+  \node[vm,fill=okVerde!12,draw=okVerde] (sv) at (3.4,0) {\textbf{servidor}};
+  \node[zona,fit=(cc)(sv),inner sep=6pt,label={[font=\scriptsize,text=utpGris]above:Iowa}] {};
+  \node[vm] (cl) at (10,0) {\textbf{cliente-lejos}};
+  \node[zona,fit=(cl),inner sep=6pt,label={[font=\scriptsize,text=utpGris]above:Santiago}] {};
+  \draw[flecha] (cc) -- (sv);
+  \draw[flecha] (cl) -- (sv);
+\end{tikzpicture}
+\end{center}
+\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{\num{202} Mide lejos}
+\small Desde \texttt{cliente-lejos}: \texttt{ping} y \texttt{iperf3} hasta \texttt{servidor}.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{\num{203} Mide cerca}
+\small Lo mismo desde \texttt{cliente-cerca}, en la misma zona.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{\num{204} Compara}
+\small Pon los números lado a lado y saca una conclusión.
+\end{block}
+\end{columns}
+\vspace{4mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small \texttt{ping} te da la \textbf{latencia} y la \textbf{pérdida}. \texttt{iperf3} te da el \textbf{ancho de banda}.}}
+\end{center}
+\end{frame}
+
+% 7
+\begin{frame}{Revisión: los números y la conclusión}
+\renewcommand{\arraystretch}{1.5}
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textbf{Cerca} (misma zona) & \textbf{Lejos} (otra región)\\
+\midrule
+Latencia (\texttt{ping}) & 0.3 ms & \textbf{150 ms}\\
+Pérdida (\texttt{ping}) & 0\% & 0\%\\
+Ancho de banda (\texttt{iperf3}) & 1.93 Gbits/s & \textbf{291 Mbits/s}\\
+\bottomrule
+\end{tabular}
+
+{\scriptsize Un ejemplo: tus números serán otros.}
+\end{center}
+\vspace{3mm}
+\begin{block}{Conclusión}
+\small
+\begin{itemize}\setlength\itemsep{4pt}
+  \item Lejos, la red \textbf{funciona}: no se pierde nada (0\%).
+  \item Pero es \textbf{más lenta}: tarda más y pasan menos datos por segundo.
+  \item Si dos máquinas se comunican mucho, ponlas en la \textbf{misma región}.
+\end{itemize}
+\end{block}
+\end{frame}
+
+% 8
+\begin{frame}[c]
+\begin{block}{Logro de la sesión}
+Al finalizar, podrás explicar qué es \textbf{Terraform} y leer un archivo \texttt{main.tf} sencillo, crear y usar un modelo de \textbf{BigQuery ML} con SQL, y describir qué hacen \textbf{Agent Platform} y \textbf{AlloyDB} en un chatbot con \textbf{RAG}.
+\end{block}
+\end{frame}
+
+% 9
+\begin{frame}{Saberes previos}
+\begin{center}
+\begin{minipage}{.86\textwidth}
+\begin{block}{Responde con tus palabras}
+\begin{itemize}\setlength\itemsep{10pt}
+  \item En la práctica pasada creaste 3 VMs con \texttt{gcloud}. ¿Qué harías para crear las mismas 3 en otro proyecto?
+  \item ¿Qué hace una consulta \texttt{SELECT} en BigQuery?
+  \item ¿Le has preguntado a un chatbot algo de una empresa o tienda? ¿Supo responder?
+\end{itemize}
+\end{block}
+\end{minipage}
+\end{center}
+\end{frame}
+
+% 10
+\begin{frame}[c]{Utilidad de esta sesión}
+\begin{center}
+\begin{minipage}{.86\textwidth}
+{\large Con Terraform, creas tus máquinas y redes con un comando y las repites igual en otro proyecto. Con BigQuery ML, predices números de tus tablas usando solo SQL. Y con Agent Platform, armas un chatbot que responde con la información de tu empresa.}
+\end{minipage}
+\end{center}
+\end{frame}
+
+% 11
+\begin{frame}[c]
+\begin{center}
+{\Huge\bfseries\color{utpRojo} Terraform}
+\end{center}
+\end{frame}
+
+% 12
+\begin{frame}{Crear infraestructura: a mano o con un archivo}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\begin{block}{Hasta ahora: a mano}
+\small Clics en la consola o un comando \texttt{gcloud} por cada recurso.\par\medskip
+Para otro proyecto, \textbf{repites todo} y puedes olvidar algo.
+\end{block}
+\column{.50\textwidth}
+\begin{block}{Con Terraform: con un archivo}
+\small Escribes en un archivo \textbf{lo que quieres tener}: 3 VMs, una red, un bucket.\par\medskip
+Terraform \textbf{lo crea}. Para otro proyecto, usas el mismo archivo.
+\end{block}
+\end{columns}
+\vspace{4mm}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm,minimum width=2.4cm] (f) at (0,0) {\textbf{main.tf}\\lo que quieres};
+  \node[vm,minimum width=2.4cm,fill=utpRojo!15] (t) at (4.5,0) {\textbf{Terraform}};
+  \node[vm,minimum width=2.8cm,fill=okVerde!12,draw=okVerde] (g) at (9.2,0) {\textbf{Google Cloud}\\VMs, red, bucket};
+  \draw[flecha] (f) -- node[above,font=\scriptsize]{lo lee} (t);
+  \draw[flecha] (t) -- node[above,font=\scriptsize]{lo crea} (g);
+\end{tikzpicture}
+\end{center}
+\vspace{3mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small A esto se le llama \textbf{infraestructura como código}: tu infraestructura queda escrita en un archivo, que puedes guardar en Git y repetir.}}
+\end{center}
+\end{frame}
+
+% 13
+\begin{frame}{Terraform: origen e historia}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \draw[ultra thick,utpGrisMedio] (0,0) -- (13,0);
+  \foreach \x/\a/\t in {
+    0.6/2012/{Mitchell Hashimoto y\\Armon Dadgar fundan\\la empresa \textbf{HashiCorp}},
+    3.6/2014/{Sale \textbf{Terraform 0.1},\\gratis y de\\código abierto},
+    6.6/2021/{Sale \textbf{Terraform 1.0}:\\ya es estable},
+    9.6/2023/{Cambia la licencia.\\Nace \textbf{OpenTofu},\\una copia libre},
+    12.4/2025/{\textbf{IBM} compra\\HashiCorp}} {
+    \fill[utpRojo] (\x,0) circle (4pt);
+    \node[above=6pt,font=\small\bfseries,text=utpRojo] at (\x,0) {\a};
+    \node[below=6pt,align=center,text width=2.6cm] at (\x,0) {\t};
+  }
+\end{tikzpicture}
+\end{center}
+\vspace{4mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{La extensión: \texttt{.tf}}
+\small Los archivos de Terraform terminan en \texttt{.tf}, por ejemplo \texttt{main.tf}. Se escriben en el lenguaje \textbf{HCL} (\textit{HashiCorp Configuration Language}).
+\end{block}
+\column{.48\textwidth}
+\begin{block}{En VS Code}
+\small Instala la extensión \textbf{HashiCorp Terraform}: colorea los archivos \texttt{.tf} y te sugiere qué escribir.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 14
+\begin{frame}{¿Por qué se llama Terraform?}
+\begin{columns}[c,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Terraformar}
+\small En la ciencia ficción, \textbf{terraformar} es cambiar un planeta, como Marte, para que se pueda vivir en él.\par\medskip
+\textit{Terra} = tierra. \textit{Form} = dar forma.
+\end{block}
+\vspace{2mm}
+\small Terraform toma un proyecto vacío de Google Cloud y le \textbf{da forma}: le pone la red, las máquinas y los buckets que escribiste en tu archivo.
+\column{.48\textwidth}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[draw=utpGrisMedio,thick,dashed,rounded corners=4pt,minimum width=2.4cm,minimum height=2.4cm,align=center,text=utpGris] (v) at (0,0) {proyecto\\vacío};
+  \node[draw=okVerde,thick,rounded corners=4pt,fill=okVerde!8,minimum width=2.4cm,minimum height=2.4cm] (l) at (4.2,0) {};
+  \node[vm,minimum width=1.7cm,minimum height=.4cm] at (4.2,.75) {red};
+  \node[vm,minimum width=1.7cm,minimum height=.4cm] at (4.2,0) {3 VMs};
+  \node[vm,minimum width=1.7cm,minimum height=.4cm] at (4.2,-.75) {bucket};
+  \draw[flecha,utpRojo,ultra thick] (v) -- node[above,text=black,font=\scriptsize\ttfamily]{terraform} node[below,text=black,font=\scriptsize\ttfamily]{apply} (l);
+\end{tikzpicture}
+\end{center}
+\end{columns}
+\end{frame}
+
+% 15
+\begin{frame}[fragile]{El archivo \texttt{main.tf}: una VM}
+\begin{columns}[T,onlytextwidth]
+\column{.52\textwidth}
+\begin{lstlisting}[style=hcl]
+provider "google" {                       (*\num{202}*)
+  project = "mi-proyecto"
+  region  = "us-central1"
+}
+
+resource "google_compute_instance" "servidor" { (*\num{203}*)
+  name         = "servidor"              (*\num{204}*)
+  machine_type = "e2-medium"
+  zone         = "us-central1-a"
+
+  boot_disk {
+    initialize_params {
+      image = "debian-cloud/debian-12"
+    }
+  }
+  network_interface {
+    network = "default"
+  }
+}
+\end{lstlisting}
+\column{.44\textwidth}
+\begin{block}{\num{202} \texttt{provider}: en qué nube}
+\small Google Cloud, en tu proyecto y región.
+\end{block}
+\begin{block}{\num{203} \texttt{resource}: qué crear}
+\small El tipo (\texttt{google\_compute\_instance} es una VM) y un nombre para Terraform.
+\end{block}
+\begin{block}{\num{204} Cómo es}
+\small Nombre, tipo de máquina, zona, disco y red. Cada línea es \texttt{clave = valor}.
+\end{block}
+\end{columns}
+\vspace{1mm}
+{\small Es la misma VM que creaste en la práctica pasada con \texttt{gcloud compute instances create servidor}.}
+\end{frame}
+
+% 16
+\begin{frame}[fragile]{Qué hace Terraform: cuatro comandos}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \i/\c/\d in {1/init/{Prepara la carpeta:\\descarga lo necesario\\para Google Cloud},
+                        2/plan/{Muestra qué\\va a crear.\\\textbf{No crea nada}},
+                        3/apply/{\textbf{Crea} lo que\\dice el archivo},
+                        4/destroy/{\textbf{Borra} todo lo\\que creó}} {
+    \node[vm,minimum width=3.0cm,text width=2.8cm,minimum height=1.5cm] (c\i) at (\i*3.55,0) {\textbf{\ttfamily\small terraform \c}\\[1mm]\d};
+  }
+  \foreach \a/\b in {c1/c2,c2/c3,c3/c4} \draw[flecha] (\a) -- (\b);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\small Lo que muestra \texttt{terraform plan}:
+\begin{lstlisting}[style=terminal]
+  # google_compute_instance.servidor will be created
+  + resource "google_compute_instance" "servidor" {
+      + machine_type = "e2-medium"
+      + name         = "servidor"
+      ...
+|Plan: 1 to add, 0 to change, 0 to destroy.|
+\end{lstlisting}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\small El \textbf{+} significa \textbf{se creará}. Aquí, 1 recurso nuevo.
+\column{.48\textwidth}
+\small Terraform anota lo que creó en \texttt{terraform.tfstate}. Ya viene instalado en \textbf{Cloud Shell}.
+\end{columns}
+\end{frame}
+
+% 17
+\begin{frame}[c]
+\begin{center}
+{\Huge\bfseries\color{utpRojo} BigQuery ML}
+\end{center}
+\end{frame}
+
+% 18
+\begin{frame}[fragile]{Revisión: de Cloud SQL a BigQuery}
+\small Pedidos Express registra sus entregas en \textbf{Cloud SQL}. Para analizarlas, copia la tabla a \textbf{BigQuery}:
+\vspace{2mm}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[vm,minimum width=2.6cm,minimum height=1.1cm] (sql) at (0,0) {\textbf{Cloud SQL}\\base \texttt{ventas}\\tabla \texttt{entregas}};
+  \node[vm,minimum width=2.6cm,minimum height=1.1cm] (gcs) at (4.6,0) {\textbf{Cloud Storage}\\\texttt{entregas.csv}};
+  \node[vm,minimum width=3.2cm,minimum height=1.1cm,fill=okVerde!12,draw=okVerde] (bq) at (9.6,0) {\textbf{BigQuery}\\conjunto \texttt{pedidos\_express}\\tabla \texttt{entregas}};
+  \draw[flecha] (sql) -- node[above]{\num{202} exportar} (gcs);
+  \draw[flecha] (gcs) -- node[above]{\num{203} cargar} (bq);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\textbf{\scriptsize \num{202} Exportar la tabla de Cloud SQL a un archivo CSV en un bucket}
+\begin{lstlisting}[style=terminal]
+gcloud sql export csv mi-instancia gs://mi-bucket/entregas.csv \
+  --database=ventas --query="SELECT distancia_km, minutos FROM entregas"
+\end{lstlisting}
+\textbf{\scriptsize \num{203} Crear el conjunto de datos y cargar el CSV como tabla}
+\begin{lstlisting}[style=terminal]
+bq mk pedidos_express
+bq load --source_format=CSV pedidos_express.entregas \
+  gs://mi-bucket/entregas.csv distancia_km:FLOAT,minutos:FLOAT
+\end{lstlisting}
+\vspace{1mm}
+{\small Cloud SQL sigue \textbf{registrando} las entregas nuevas. La copia en BigQuery es para \textbf{analizar} y, ahora, para \textbf{BigQuery ML}.}
+\end{frame}
+
+% 19
+\begin{frame}{¿Qué es BigQuery ML?}
+\small Un \textbf{modelo} aprende de datos pasados para \textbf{predecir} datos nuevos. BigQuery ML te deja crearlo y usarlo \textbf{con SQL}, dentro de BigQuery.
+\vspace{4mm}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm,minimum width=2.6cm] (t) at (0,0) {\textbf{Tabla}\\datos pasados};
+  \node[vm,minimum width=2.6cm,fill=utpRojo!15] (m) at (5,0) {\textbf{Modelo}};
+  \node[vm,minimum width=2.6cm,fill=okVerde!12,draw=okVerde] (p) at (10,0) {\textbf{Predicción}\\un dato nuevo};
+  \draw[flecha] (t) -- node[above,font=\scriptsize\ttfamily]{CREATE MODEL} node[below,font=\scriptsize]{aprende} (m);
+  \draw[flecha] (m) -- node[above,font=\scriptsize\ttfamily]{ML.PREDICT} node[below,font=\scriptsize]{predice} (p);
+\end{tikzpicture}
+\end{center}
+\vspace{4mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{Solo SQL}
+\small No necesitas Python.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Los datos no salen}
+\small Se quedan en BigQuery.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Millones de filas}
+\small Predice todas con una consulta.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 20
+\begin{frame}{El caso más simple: ¿cuánto tarda una entrega?}
+\small Pedidos Express quiere decirle al cliente cuántos minutos tardará su pedido, según la distancia.
+\vspace{2mm}
+\begin{columns}[c,onlytextwidth]
+\column{.30\textwidth}
+\centering
+{\small\bfseries Tabla \texttt{entregas}}\par\vspace{1mm}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}rr@{}}
+\toprule
+\textbf{distancia\_km} & \textbf{minutos}\\
+\midrule
+1 & 10\\
+2 & 11\\
+3 & 15\\
+5 & 21\\
+6 & 23\\
+8 & 30\\
+\bottomrule
+\end{tabular}
+\column{.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=.38cm,y=.075cm]
+  \draw[eje] (0,0) -- (11,0) node[below left]{km};
+  \draw[eje] (0,0) -- (0,40) node[above right]{minutos};
+  \foreach \x in {0,2,4,6,8,10} \node[below] at (\x,0) {\x};
+  \foreach \y in {10,20,30} \node[left] at (0,\y) {\y};
+  \draw[utpRojo,thick] (0,6.2) -- (10.5,36.8);
+  \foreach \x/\y in {1/10,2/11,3/15,5/21,6/23,8/30} \fill[utpNegro] (\x,\y) circle (2.2pt);
+  \draw[dashed,okVerde,thick] (10,0) -- (10,35.4) -- (0,35.4);
+  \fill[okVerde] (10,35.4) circle (2.6pt);
+  \node[left,text=okVerde] at (9.8,39) {¿10 km?};
+\end{tikzpicture}
+\column{.30\textwidth}
+\begin{block}{Regresión lineal}
+\small El modelo más simple: una \textbf{recta} que pasa cerca de los puntos.\par\medskip
+Con la recta, predices los minutos para cualquier distancia.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 21
+\begin{frame}[fragile]{Crear el modelo y predecir}
+\begin{columns}[T,onlytextwidth]
+\column{.56\textwidth}
+\textbf{\scriptsize \num{202} Crear el modelo}
+\begin{lstlisting}[style=sql]
+CREATE MODEL pedidos_express.modelo_minutos
+OPTIONS (model_type = 'linear_reg',
+         input_label_cols = ['minutos']) AS
+SELECT distancia_km, minutos
+FROM pedidos_express.entregas;
+\end{lstlisting}
+\textbf{\scriptsize \num{203} Predecir para 10 km}
+\begin{lstlisting}[style=sql]
+SELECT distancia_km, predicted_minutos
+FROM ML.PREDICT(MODEL pedidos_express.modelo_minutos,
+  (SELECT 10 AS distancia_km));
+\end{lstlisting}
+\centering
+\begin{tabular}{@{}rr@{}}
+\toprule
+\textbf{distancia\_km} & \textbf{predicted\_minutos}\\
+\midrule
+\rowcolor{okVerde!12} 10 & 35.4\\
+\bottomrule
+\end{tabular}
+\column{.40\textwidth}
+\begin{block}{\num{202} Qué dice}
+\small \texttt{linear\_reg}: una regresión lineal.\par\smallskip
+\texttt{input\_label\_cols}: la columna que quieres \textbf{predecir}.\par\smallskip
+Las otras columnas del \texttt{SELECT} son las que usa para predecir.
+\end{block}
+\begin{block}{\num{203} Lo que aprendió}
+\small minutos $\approx$ 6.2 + 2.9 $\times$ km\par\smallskip
+Para 10 km: 6.2 + 29 $\approx$ \textbf{35 minutos}.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 22
+\begin{frame}{¿Por qué sigue siendo útil en la era de la IA?}
+\small La regresión lineal tiene más de 100 años. Gemini es de hoy. Hacen cosas distintas:
+\vspace{2mm}
+\renewcommand{\arraystretch}{1.45}
+\begin{center}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{4.4cm}@{}}
+\toprule
+ & \textbf{Gemini} & \textbf{BigQuery ML}\\
+\midrule
+Es bueno para & Leer y escribir \textbf{texto} & Predecir \textbf{un número} con tus tablas\\
+Costo & Pagas por cada pregunta & Una consulta predice millones de filas\\
+Velocidad & Segundos por respuesta & El modelo se entrena en segundos\\
+¿Se puede explicar? & Difícil saber por qué respondió así & Sí: cada km suma 2.9 minutos\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{2mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small No compiten: para predecir un número a partir de tus tablas, un modelo simple entrenado con tus datos es \textbf{más barato, más rápido y fácil de explicar}.}}
+\end{center}
+\end{frame}
+
+% 23
+\begin{frame}[c]
+\begin{center}
+{\Huge\bfseries\color{utpRojo} Agent Platform, AlloyDB y RAG}
+\end{center}
+\end{frame}
+
+% 24
+\begin{frame}{Agent Platform: la IA de Google Cloud}
+\small \textbf{Gemini Enterprise Agent Platform} es la plataforma de IA de Google Cloud. \textbf{Antes se llamaba Vertex AI}: cambió de nombre en abril de 2026, y muchos tutoriales aún usan el nombre anterior.
+\vspace{3mm}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[vm,minimum width=2.4cm] (app) at (0,0) {\textbf{Tu app}};
+  \node[vm,minimum width=3.0cm,fill=iaMorado!10,draw=iaMorado] (g) at (8,0) {\textbf{Gemini}\\en Agent Platform};
+  \draw[flecha] ([yshift=2mm]app.east) -- node[above,font=\scriptsize]{petición: «Resume este texto»} ([yshift=2mm]g.west);
+  \draw[flecha] ([yshift=-2mm]g.west) -- node[below,font=\scriptsize]{respuesta: el resumen} ([yshift=-2mm]app.east);
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{Modelos listos}
+\small Usas \textbf{Gemini} y otros modelos con una petición, sin entrenarlos.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Agentes}
+\small Un programa que usa Gemini y \textbf{hace acciones}, como consultar una base de datos.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{RAG Engine}
+\small Busca en \textbf{tus documentos} la información para responder.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 25
+\begin{frame}{AlloyDB: PostgreSQL con IA}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\begin{block}{Qué es}
+\small Una base de datos \textbf{PostgreSQL} administrada por Google, como Cloud SQL.\par\medskip
+Es más rápida con mucha carga y trae funciones de IA.
+\end{block}
+\begin{exampleblock}{Busca por significado}
+\small Guarda cada texto también como una lista de números (un \textbf{vector}) que representa lo que significa. Así encuentra textos parecidos aunque usen otras palabras.
+\end{exampleblock}
+\column{.50\textwidth}
+\small \textbf{Ejemplo:} buscas \textit{«¿cuánto dura la garantía?»}\par\medskip
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\centering\arraybackslash}p{1.6cm}@{}}
+\toprule
+\textbf{Fila de la tabla} & \textbf{¿Aparece?}\\
+\midrule
+\rowcolor{okVerde!12} «Los productos tienen 12 meses de cobertura.» & \si\\
+«El envío cuesta 10 soles.» & no\\
+\bottomrule
+\end{tabular}\par\medskip
+{\scriptsize Un \texttt{WHERE texto LIKE '\%garantía\%'} no la encuentra: la fila no dice «garantía».}
+\end{columns}
+\vspace{3mm}
+{\small Por eso AlloyDB sirve para \textbf{RAG}: puede guardar la información que busca un chatbot.}
+\end{frame}
+
+% 26
+\begin{frame}{El problema: Gemini no conoce tu empresa}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Sin RAG}
+\small \textbf{Cliente:} ¿Cuánto dura la garantía de la licuadora L-200?\par\medskip
+\textbf{Gemini:} No tengo información sobre ese producto.
+\end{block}
+{\scriptsize Gemini aprendió de textos públicos. Los precios y garantías de tu tienda no estaban ahí.}
+\column{.48\textwidth}
+\begin{block}{Con RAG}
+\small \textbf{Cliente:} ¿Cuánto dura la garantía de la licuadora L-200?\par\medskip
+\textbf{Gemini:} La licuadora L-200 tiene \textbf{12 meses} de garantía.
+\end{block}
+{\scriptsize Antes de responder, busca en los documentos de tu tienda.}
+\end{columns}
+\vspace{4mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.92\textwidth}{\centering\small \textbf{RAG} (\textit{Retrieval-Augmented Generation}) tiene dos pasos:\\\textbf{1. Recuperar:} buscar en tus documentos lo que sirve para la pregunta. \textbf{2. Generar:} Gemini responde usando eso.}}
+\end{center}
+\end{frame}
+
+% 27
+\begin{frame}{Arquitectura simple de un chatbot con RAG}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[pieza,text width=10.4cm,minimum height=.75cm] (f) at (2.9,3.3) {\textbf{Frontend (React)}: la interfaz del chatbot};
+  \node[pieza,text width=10.4cm,minimum height=.75cm] (b) at (2.9,2.0) {\textbf{Backend (Cloud Run)}: Python o Node.js};
+  \node[pieza,fill=iaAzul!10,draw=iaAzul] (r) at (0,.55) {\textbf{RAG Engine} {\tiny(Agent Platform)}\\Recupera la información relevante};
+  \node[pieza,fill=iaMorado!10,draw=iaMorado] (g) at (5.8,.55) {\textbf{Gemini} {\tiny(Agent Platform)}\\Genera la respuesta con la información recuperada};
+  \node[pieza,minimum height=1.5cm] (s) at (0,-1.35) {\textbf{Cloud Storage}: archivos Markdown\\[1mm]\ttfamily empresa.md \quad productos.md\\\ttfamily garantias.md \quad precios.md};
+  \draw[doble] (f) -- (b);
+  \draw[doble] (b.south -| r) -- (r);
+  \draw[doble] (b.south -| g) -- (g);
+  \draw[doble] (r) -- (s);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+{\small La información de la tienda vive en archivos \texttt{.md} en un bucket. Si cambian los precios, editas \texttt{precios.md}: \textbf{no hay que volver a entrenar a Gemini}.}
+\end{frame}
+
+% 28
+\begin{frame}[fragile]{Una pregunta, paso a paso}
+\begin{columns}[T,onlytextwidth]
+\column{.46\textwidth}
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}r>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\num{202} & El cliente escribe su pregunta en el chat.\\
+\num{203} & El backend le pide a \textbf{RAG Engine} lo que sirve para esa pregunta.\\
+\num{204} & RAG Engine busca en los \texttt{.md} y devuelve un trozo de \texttt{garantias.md}.\\
+\num{205} & El backend le manda a \textbf{Gemini} la pregunta y ese trozo.\\
+\num{206} & Gemini responde y el chat lo muestra.\\
+\end{tabular}
+\column{.50\textwidth}
+\small Lo que recibe Gemini en \num{205}:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+Responde solo con esta información:
+garantias.md: "Las licuadoras tienen
+12 meses de garantía."
+
+Pregunta: ¿Cuánto dura la garantía de
+la licuadora L-200?
+\end{lstlisting}
+\small Lo que responde en \num{206}:
+\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+La licuadora L-200 tiene 12 meses de
+garantía.
+\end{lstlisting}
+\end{columns}
+\vspace{2mm}
+{\small En vez de RAG Engine y los \texttt{.md}, la información también podría estar en \textbf{AlloyDB}: la idea es la misma.}
+\end{frame}
+
+% 29
+\begin{frame}{Cierre: preguntas para comprobar}
+\begin{block}{Responde con tus palabras}
+\small
+1. En \texttt{main.tf}, ¿qué indican \texttt{provider} y \texttt{resource}? ¿En qué se diferencian \texttt{terraform plan} y \texttt{terraform apply}?\\\medskip
+2. ¿Qué hace \texttt{CREATE MODEL}? ¿Y \texttt{ML.PREDICT}? Si minutos $\approx$ 6.2 + 2.9 $\times$ km, ¿cuánto tarda una entrega de 4 km?\\\medskip
+3. ¿Cómo se llamaba antes Agent Platform? En el chatbot con RAG, ¿qué hace RAG Engine, qué hace Gemini y dónde está la información de la tienda?
+\end{block}
+\end{frame}
+
+% 30
+\begin{frame}{Referencias}
+\scriptsize
+\begin{itemize}\setlength\itemsep{4pt}
+  \item iperf3: \texttt{software.es.net/iperf}.
+  \item Terraform en Google Cloud: \texttt{cloud.google.com/docs/terraform}.
+  \item Proveedor de Google para Terraform: \texttt{registry.terraform.io/providers/hashicorp/google}.
+  \item BigQuery ML: \texttt{cloud.google.com/bigquery/docs/bqml-introduction}.
+  \item Gemini Enterprise Agent Platform: \texttt{docs.cloud.google.com/gemini-enterprise-agent-platform}.
+  \item AlloyDB: \texttt{cloud.google.com/alloydb}.
+  \item Material previo del curso: Sesión 21 (frontend y backend), Sesión 23 (Cloud SQL), Sesión 24 (BigQuery) y Sesión 33 (pruebas de red).
+  \item Las respuestas de las preguntas están en \texttt{../respuestas.md}.
+\end{itemize}
+\end{frame}
+
+\end{document}
