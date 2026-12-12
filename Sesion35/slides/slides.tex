@@ -570,7 +570,7 @@ Agent Platform, Gemini, RAG & Ingeniero de IA\\
 \end{frame}
 
 % =====================================================================
-% Teoría: IA, builders y configuración de servicios
+% Teoría: IA y builders
 % =====================================================================
 
 % 21
@@ -622,44 +622,11 @@ Agent Platform, Gemini, RAG & Ingeniero de IA\\
 \end{center}
 \end{frame}
 
-% 23
-\begin{frame}{¿Por qué importa saber configurar servicios?}
-\small Google protege sus centros de datos. \textbf{La configuración de tu proyecto es tu responsabilidad}, la haga una persona o un agente.
-\vspace{2mm}
-\begin{columns}[T,onlytextwidth]
-\column{.40\textwidth}
-\begin{block}{Lo que la IA escribe rápido}
-\small
-\begin{itemize}\setlength\itemsep{2pt}
-  \item El código de la API.
-  \item El Dockerfile.
-  \item El \texttt{main.tf}.
-  \item Los comandos \texttt{gcloud}.
-\end{itemize}
-\end{block}
-\column{.56\textwidth}
-\begin{block}{Lo que tú decides y revisas}
-\small
-\begin{itemize}\setlength\itemsep{2pt}
-  \item \textbf{Quién} tiene acceso: IAM. {\color{utpGris}\scriptsize S22}
-  \item \textbf{Qué} queda abierto a internet: firewall. {\color{utpGris}\scriptsize S19}
-  \item \textbf{Dónde} corre: la región. {\color{utpGris}\scriptsize S33}
-  \item \textbf{Cuánto} cuesta: lo que queda encendido. {\color{utpGris}\scriptsize S13}
-  \item \textbf{Dónde} van las claves: en \texttt{.env}, no en GitHub. {\color{utpGris}\scriptsize S11}
-\end{itemize}
-\end{block}
-\end{columns}
-\vspace{2mm}
-\begin{block}{Un caso común}
-\small El agente despliega la API en Cloud Run, pero la API no llega a Cloud SQL. El código está bien: a la \textbf{cuenta de servicio} le falta el rol \textbf{Cliente de Cloud SQL} (\texttt{roles/cloudsql.client}). Si sabes IAM, sabes dónde buscar.
-\end{block}
-\end{frame}
-
 % =====================================================================
 % Cierre
 % =====================================================================
 
-% 24
+% 23
 \begin{frame}[c]{Cierre: gracias por el curso}
 \begin{center}
 {\LARGE\bfseries\color{utpRojo} Gracias por estas 18 semanas}\\[3mm]
@@ -673,7 +640,7 @@ Agent Platform, Gemini, RAG & Ingeniero de IA\\
 \end{center}
 \end{frame}
 
-% 25
+% 24
 \begin{frame}{Referencias}
 \scriptsize
 \begin{itemize}\setlength\itemsep{4pt}
