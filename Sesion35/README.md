@@ -1,6 +1,6 @@
 # Sesión 35 — Resumen del curso, roles en equipos de desarrollo e IA
 
-Presentación de **23 diapositivas** para la última clase del curso: resumen del curso, teoría, despedida y referencias. Las diapositivas **no tienen práctica** ni revisión de la sesión anterior. Es nivel principiante: una idea por diapositiva y poco texto.
+Presentación de **25 diapositivas** para la última clase del curso: resumen del curso, teoría, despedida y referencias. Las diapositivas **no tienen práctica** ni revisión de la sesión anterior. Es nivel principiante: una idea por diapositiva y poco texto.
 
 **Resumen del curso** (sin preguntas)
 
@@ -20,13 +20,14 @@ Las imágenes de los roles salen de `user_roles/` del proyecto **rgap System Mod
 
 1. **No Country** (`nocountry.tech`): simulaciones remotas, gratuitas y de 5 semanas, en equipos con roles distintos, sobre un desafío de negocio real, con Demo Day y Showcase.
 
-**IA avanzada y la nube**
+**IA: ahora somos builders**
 
-1. **Por qué importa saber configurar servicios.** Lo que la IA escribe rápido contra lo que tú decides (IAM, firewall, región, costo y claves), con un caso: falta `roles/cloudsql.client`.
+1. **De programador a builder.** Con agentes de IA, escribir código ya no es lo que más tiempo toma: el builder entiende el problema, le pide el código a un agente (`agy`, Gemini), lo revisa, lo despliega en Cloud Run, lo prueba con k6 y lo vigila con Monitoring.
+2. **Por qué importa saber configurar servicios.** Lo que la IA escribe rápido contra lo que tú decides (IAM, firewall, región, costo y claves), con un caso: falta `roles/cloudsql.client`.
 
 **Despedida**
 
-Última sesión del curso: un agradecimiento, lo recorrido (de una VM en VirtualBox a una API en Cloud Run) y tres consejos para seguir: desplegar un proyecto propio, sumarse a una simulación laboral y borrar los recursos que ya no se usen.
+Última sesión del curso: un agradecimiento y lo recorrido (de una VM en VirtualBox a una API en Cloud Run).
 
 - [Diapositivas PDF](slides/build/S35.pdf)
 - [Fuente editable LaTeX](slides/slides.tex)
@@ -35,11 +36,11 @@ Las imágenes de los roles salen de `user_roles/` del proyecto **rgap System Mod
 
 | Bloque | Diapositivas | Minutos |
 | --- | --- | ---: |
-| Resumen del curso | 2–10 | 25 |
+| Resumen del curso | 2–10 | 20 |
 | Teoría: roles en un equipo de desarrollo | 11–18 | 25 |
 | Teoría: simulaciones laborales | 19–20 | 10 |
-| Teoría: IA y la nube | 21 | 10 |
-| Despedida y referencias | 22–23 | 10 |
+| Teoría: IA, ahora somos builders | 21–23 | 15 |
+| Despedida y referencias | 24–25 | 10 |
 
 Los datos de No Country cambian con el tiempo: conviene revisarlos en `nocountry.tech` antes de la clase.
 

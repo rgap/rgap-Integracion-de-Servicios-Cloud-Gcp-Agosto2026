@@ -570,10 +570,59 @@ Agent Platform, Gemini, RAG & Ingeniero de IA\\
 \end{frame}
 
 % =====================================================================
-% Teoría: IA y configuración de servicios
+% Teoría: IA, builders y configuración de servicios
 % =====================================================================
 
 % 21
+\begin{frame}[c]
+\begin{center}
+{\Huge\bfseries\color{utpRojo} IA: ahora somos builders}
+\end{center}
+\end{frame}
+
+% 22
+\begin{frame}{De programador a builder}
+\small Con un agente de IA, escribir el código ya no es lo que más tiempo toma. Lo que más vale es \textbf{construir el producto completo} y que funcione en la nube.
+\vspace{1.5mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Antes: programador}
+\small
+\begin{itemize}\setlength\itemsep{2pt}
+  \item Recibe una tarea ya definida.
+  \item Escribe cada línea a mano.
+  \item Otra persona la despliega y la vigila.
+\end{itemize}
+\end{block}
+\column{.48\textwidth}
+\begin{block}{Hoy: builder}
+\small
+\begin{itemize}\setlength\itemsep{2pt}
+  \item Entiende el problema del negocio.
+  \item Le pide el código a un agente (\texttt{agy}, Gemini) y lo revisa.
+  \item Lo despliega, lo prueba y lo vigila.
+\end{itemize}
+\end{block}
+\end{columns}
+\vspace{1mm}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \i/\t/\d in {
+    1/{Problema}/{qué necesita\\el negocio},
+    2/{El agente escribe}/{API, Dockerfile,\\\texttt{main.tf}},
+    3/{Tú revisas}/{permisos, región,\\costo},
+    4/{Despliegas}/{Cloud Run\\{\color{utpGris}S27--S31}},
+    5/{Pruebas y alertas}/{k6, Monitoring\\{\color{utpGris}S25, S32--S33}}} {
+    \node[vm,minimum width=2.45cm,minimum height=1.05cm] (b\i) at (\i*2.75,0) {\textbf{\t}\\[.6mm]\d};
+  }
+  \node[vm,minimum width=2.45cm,minimum height=1.05cm,fill=iaMorado!10,draw=iaMorado] at (b2) {\textbf{El agente escribe}\\[.6mm]API, Dockerfile,\\\texttt{main.tf}};
+  \foreach \a/\b in {1/2,2/3,3/4,4/5} \draw[flecha] (b\a) -- (b\b);
+\end{tikzpicture}\\[2mm]
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Una persona con agentes puede llevar una idea hasta producción. Lo que no delega: \textbf{decidir qué construir} y \textbf{revisar cómo queda configurado}.}}
+\end{center}
+\end{frame}
+
+% 23
 \begin{frame}{¿Por qué importa saber configurar servicios?}
 \small Google protege sus centros de datos. \textbf{La configuración de tu proyecto es tu responsabilidad}, la haga una persona o un agente.
 \vspace{2mm}
@@ -610,7 +659,7 @@ Agent Platform, Gemini, RAG & Ingeniero de IA\\
 % Cierre
 % =====================================================================
 
-% 22
+% 24
 \begin{frame}[c]{Cierre: gracias por el curso}
 \begin{center}
 {\LARGE\bfseries\color{utpRojo} Gracias por estas 18 semanas}\\[3mm]
@@ -618,28 +667,13 @@ Agent Platform, Gemini, RAG & Ingeniero de IA\\
 \centering\small Empezaste con una VM de Ubuntu en VirtualBox. Hoy sabes desplegar una API en Cloud Run, con su base de datos, sus permisos, sus alertas y sus pruebas de carga.
 \end{minipage}
 \end{center}
-\vspace{4mm}
-\begin{columns}[T,onlytextwidth]
-\column{.31\textwidth}
-\begin{block}{Practica}
-\small Despliega un proyecto tuyo y pon su URL en tu portafolio.
-\end{block}
-\column{.31\textwidth}
-\begin{block}{Trabaja en equipo}
-\small Una simulación laboral te da experiencia antes del primer empleo.
-\end{block}
-\column{.31\textwidth}
-\begin{block}{Antes de irte}
-\small Borra los recursos que ya no uses en tu proyecto: lo que queda encendido se cobra.
-\end{block}
-\end{columns}
 \vspace{6mm}
 \begin{center}
 {\Large\bfseries ¡Éxitos en lo que viene!}
 \end{center}
 \end{frame}
 
-% 23
+% 25
 \begin{frame}{Referencias}
 \scriptsize
 \begin{itemize}\setlength\itemsep{4pt}
