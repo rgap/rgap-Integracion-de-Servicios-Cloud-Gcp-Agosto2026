@@ -1,0 +1,652 @@
+% Motor: XeLaTeX. Sesión 35 - material docente UTP.
+% Estructura docente de la Sesión 34, sin revisión de la sesión anterior.
+\documentclass[aspectratio=169,10pt,c]{beamer}
+\input{../../Sesion09/slides/header.tex}
+\graphicspath{{assets/}{../../Sesion05/slides/assets/}}
+\usepackage{colortbl}
+\usepackage{listings}
+\usepackage{pifont}
+\usepackage{upquote}
+\definecolor{okVerde}{HTML}{2E7D32}
+\definecolor{iaMorado}{HTML}{6A4FC4}
+\definecolor{iaAzul}{HTML}{2F6FC0}
+% Código: fondo gris y palabras clave en rojo.
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{utpGrisClaro},
+  frame=none,aboveskip=4pt,belowskip=4pt,showstringspaces=false,
+  columns=fullflexible,keepspaces=true,breaklines=true,upquote=true,
+  keywordstyle=\color{utpRojo}\bfseries,
+  xleftmargin=5pt,xrightmargin=5pt,framesep=5pt,escapeinside={(*}{*)}}
+\lstdefinestyle{hcl}{keywords={provider,resource}}
+\lstdefinestyle{sql}{keywords={CREATE,MODEL,OPTIONS,AS,SELECT,FROM}}
+% Una terminal: fondo oscuro, sin colorear palabras. Lo que va entre | | se resalta.
+\lstdefinestyle{terminal}{basicstyle=\ttfamily\scriptsize\color{white},backgroundcolor=\color{utpNegro},
+  keywords={},upquote=true,moredelim=[is][\color{yellow}\bfseries]{|}{|}}
+\newcommand{\num}[1]{\textcolor{utpRojo}{\ding{#1}}}
+\usetikzlibrary{positioning,fit}
+
+% Un rol: su imagen a la izquierda, su nombre y qué hace a la derecha.
+% Las imágenes vienen de user_roles/ del proyecto rgap System Modeler.
+\newcommand{\rol}[3]{\par\noindent
+  \begin{minipage}[c]{1.7cm}\includegraphics[width=1.7cm]{roles/#1}\end{minipage}\hspace{1.5mm}%
+  \begin{minipage}[c]{\dimexpr\linewidth-1.9cm\relax}\raggedright{\small\bfseries #2}\par\vspace{.6mm}{\scriptsize #3\par}\end{minipage}\par\vspace{5mm}}
+% Una etiqueta pequeña, como «S22» o «nuevo».
+\newcommand{\etiqueta}[2][utpRojo]{\colorbox{#1!12}{\scriptsize\color{#1}\bfseries #2}}
+
+\title{Integración de Servicios Cloud GCP}
+\subtitle{Resumen del curso, roles en equipos de desarrollo e IA}
+\date{Semana 18 - Sesión 35}
+\author{Rel Guzman}
+
+\tikzset{
+ vm/.style={draw=utpRojo,thick,rounded corners=3pt,fill=utpGrisClaro,align=center,font=\scriptsize,minimum width=2.0cm,minimum height=.8cm},
+ zona/.style={draw=utpGrisMedio,dashed,rounded corners=4pt},
+ flecha/.style={-latex,thick},
+ doble/.style={latex-latex,thick},
+ tema/.style={draw=utpGrisMedio,thick,rounded corners=4pt,fill=white,align=center,font=\scriptsize,text width=2.85cm,minimum height=1.55cm},
+ eje/.style={-latex,thick,utpGris},
+}
+
+\begin{document}
+
+{\setbeamertemplate{footline}{}\maketitle}
+
+% =====================================================================
+% Resumen del curso
+% =====================================================================
+
+% 2
+\begin{frame}{Resumen del curso: ocho temas}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \i/\x/\y/\t/\s/\d in {
+    1/0/0/{Linux y virtualización}/S01--S06/{Una VM con Ubuntu\\y su terminal},
+    2/3.45/0/{Servicios y redes}/S07--S11/{Puertos, firewall\\y NGINX},
+    3/6.9/0/{La nube y Google Cloud}/S12--S20/{IaaS, PaaS, SaaS,\\IAM y VPC},
+    4/10.35/0/{Aplicaciones y datos}/S21--S24/{Cloud SQL, Cloud Storage\\y BigQuery},
+    5/0/-2.3/{Supervisión y disponibilidad}/S25--S26/{Alertas, balanceador\\y CDN},
+    6/3.45/-2.3/{Contenedores}/S27--S31/{Docker, Kubernetes\\y Cloud Run},
+    7/6.9/-2.3/{Pruebas de rendimiento}/S31--S33/{\texttt{ab}, k6, \texttt{ping}\\e \texttt{iperf3}},
+    8/10.35/-2.3/{Automatización e IA}/S34/{Terraform, BigQuery ML\\y RAG}} {
+    \node[tema] (t\i) at (\x,\y) {\textbf{\t}\\[.6mm]{\color{utpGris}\s}\\[.6mm]\d};
+    \node[circle,fill=utpRojo,text=white,font=\scriptsize\bfseries,inner sep=1.6pt] at (t\i.north west) {\i};
+  }
+  \foreach \a/\b in {t1/t2,t2/t3,t3/t4,t5/t6,t6/t7,t7/t8} \draw[flecha,utpGrisMedio] (\a) -- (\b);
+  \draw[flecha,utpGrisMedio,rounded corners=6pt] (t4.south) -- ++(0,-.35) -| (t5.north);
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Cada tema usa el anterior: primero una máquina, luego los servicios que corren en ella y, al final, la nube que los aloja, los prueba y los automatiza.}}
+\end{center}
+\end{frame}
+
+% 3
+\begin{frame}{1. Linux y virtualización \quad{\color{utpGris}\normalsize S01--S06}}
+\begin{columns}[c,onlytextwidth]
+\column{.34\textwidth}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[vm,minimum width=3.6cm,fill=utpNegro,text=white,draw=utpNegro] at (0,2.4) {\ttfamily \$ ls /home};
+  \node[vm,minimum width=3.6cm,fill=okVerde!12,draw=okVerde] at (0,1.6) {\textbf{Ubuntu} (la VM)};
+  \node[vm,minimum width=3.6cm,fill=utpRojo!15] at (0,.8) {\textbf{Hipervisor} (VirtualBox)};
+  \node[vm,minimum width=3.6cm] at (0,0) {\textbf{Tu laptop} (hardware)};
+\end{tikzpicture}
+\end{center}
+\column{.62\textwidth}
+\begin{block}{Virtualización}
+\small Una \textbf{VM} es una computadora creada por software dentro de otra. El hipervisor \textbf{tipo 1} va sobre el hardware; el \textbf{tipo 2}, como VirtualBox, sobre un sistema operativo.
+\end{block}
+\begin{block}{Linux y la terminal}
+\small Instalas programas con \texttt{apt} y te mueves con \texttt{pwd}, \texttt{ls} y \texttt{cd}. Todo cuelga de la raíz \texttt{/}. Con Warp y \texttt{agy}, una IA te ayuda en la terminal.
+\end{block}
+\begin{block}{La red de la VM}
+\small \texttt{ip a} muestra su IP. La puerta de enlace y el DNS la llevan a internet.
+\end{block}
+\end{columns}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Lo más importante: una VM de Google Cloud es lo mismo, \textbf{un Linux al que entras por la terminal}.}}
+\end{center}
+\end{frame}
+
+% 4
+\begin{frame}{2. Servicios y redes en Linux \quad{\color{utpGris}\normalsize S07--S11}}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[vm,minimum width=1.9cm] (nav) at (0,0) {\textbf{Navegador}};
+  \node[vm,minimum width=1.3cm,fill=utpRojo!15,minimum height=1.3cm] (fw) at (2.6,0) {\textbf{UFW}\\firewall};
+  \node[vm,minimum width=2.3cm] (ng) at (5.2,0) {\textbf{NGINX} \texttt{:80}\\servidor web};
+  \node[vm,minimum width=2.3cm] (py) at (8.6,0) {\textbf{App Python} \texttt{:8000}\\servidor de\\aplicaciones};
+  \node[vm,minimum width=1.9cm,fill=okVerde!12,draw=okVerde] (db) at (11.6,0) {\textbf{MySQL}\\\texttt{:3306}};
+  \draw[flecha] (nav) -- (fw);
+  \draw[flecha] (fw) -- (ng);
+  \draw[flecha] (ng) -- node[below,font=\tiny,align=center]{proxy\\inverso} (py);
+  \draw[flecha] (py) -- (db);
+  \node[zona,fit=(fw)(db),inner sep=5pt,label={[font=\scriptsize,text=utpGris]above:un servidor Ubuntu}] {};
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.235\textwidth}
+\begin{block}{Servicio y puerto}
+\scriptsize Un programa que espera peticiones en un puerto. HTTP viaja sobre TCP.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{systemd}
+\scriptsize \texttt{systemctl} mantiene el servicio encendido. \texttt{journalctl} muestra sus registros.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{Firewall y DNS}
+\scriptsize El firewall deja pasar solo los puertos permitidos. El DNS traduce nombres a IPs.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{Permisos y SSH}
+\scriptsize Cada cuenta con lo justo (\texttt{chmod}, \texttt{chown}). Entras al servidor con SSH.
+\end{block}
+\end{columns}
+\vspace{3mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Lo más importante: una app en un servidor es un \textbf{servicio} en un \textbf{puerto}, con un \textbf{firewall} delante y \textbf{permisos} justos.}}
+\end{center}
+\end{frame}
+
+% 5
+\begin{frame}{3. La nube y Google Cloud \quad{\color{utpGris}\normalsize S12--S20}}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{Modelos de servicio}
+\small \textbf{IaaS}, \textbf{PaaS} y \textbf{SaaS}: cuánto administras tú y cuánto Google. Hoy se repasan en la teoría.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Trabajar en Google Cloud}
+\small Proyecto, región y zona. Consola, Cloud Shell y \texttt{gcloud}. Labs en Google Skills. \textbf{IAM} para dar acceso. Marketplace: una pila LAMP en un clic.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Redes VPC}
+\small Una red privada y global, con una \textbf{subred por región}. Reglas de \textbf{firewall}. IP interna y externa.
+\end{block}
+\end{columns}
+\vspace{3mm}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[vm,minimum width=2.6cm] (vm) at (0,0) {\textbf{VM de la tienda}\\solo IP interna};
+  \node[zona,fit=(vm),inner sep=7pt,label={[font=\scriptsize,text=utpGris]above:VPC}] {};
+  \node[vm,minimum width=2.4cm,fill=utpRojo!15] (nat) at (5,.65) {\textbf{Cloud NAT}};
+  \node[vm,minimum width=2.4cm,fill=utpRojo!15] (pga) at (5,-.65) {\textbf{Acceso privado}\\\textbf{a Google}};
+  \node[vm,minimum width=2.4cm] (int) at (9.8,.65) {\textbf{Internet}\\\texttt{apt update}};
+  \node[vm,minimum width=2.4cm,fill=okVerde!12,draw=okVerde] (gcs) at (9.8,-.65) {\textbf{Cloud Storage}\\fotos de productos};
+  \draw[flecha] (vm) -- (nat);
+  \draw[flecha] (vm) -- (pga);
+  \draw[flecha] (nat) -- node[above]{sale sin IP externa} (int);
+  \draw[flecha] (pga) -- (gcs);
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Lo más importante: la nube te alquila lo mismo que tenías en tu VM (máquinas, red y firewall), pero \textbf{en minutos y pagando por uso}.}}
+\end{center}
+\end{frame}
+
+% 6
+\begin{frame}{4. Aplicaciones y datos \quad{\color{utpGris}\normalsize S21--S24}}
+\begin{columns}[c,onlytextwidth]
+\column{.50\textwidth}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[vm,minimum width=2.1cm] (f) at (0,1.4) {\textbf{Frontend}\\en el navegador};
+  \node[vm,minimum width=2.1cm] (b) at (0,0) {\textbf{Backend}\\la API};
+  \node[vm,minimum width=2.2cm,fill=okVerde!12,draw=okVerde] (sql) at (3.6,1.0) {\textbf{Cloud SQL}};
+  \node[vm,minimum width=2.2cm,fill=okVerde!12,draw=okVerde] (gcs) at (3.6,-.2) {\textbf{Cloud Storage}};
+  \node[vm,minimum width=2.2cm,fill=iaAzul!10,draw=iaAzul] (bq) at (3.6,-1.4) {\textbf{BigQuery}};
+  \draw[flecha] (f) -- node[left]{peticiones} (b);
+  \draw[flecha] (b) -- (sql);
+  \draw[flecha] (b) -- (gcs);
+  \draw[flecha,dashed] (sql.east) -- ++(.35,0) |- node[pos=.25,right]{copia} (bq.east);
+  \node[below=1mm of b,font=\tiny,text=utpGris,align=center] {usa una cuenta\\de servicio};
+\end{tikzpicture}
+\end{center}
+\column{.46\textwidth}
+\small\textbf{¿Dónde guardo cada dato?}\par\vspace{1mm}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}l@{}}
+\toprule
+\scriptsize\textbf{Dato} & \scriptsize\textbf{Servicio}\\
+\midrule
+\scriptsize Pedidos, clientes y pagos & \scriptsize Cloud SQL\\
+\scriptsize Fotos, PDFs y copias & \scriptsize Cloud Storage\\
+\scriptsize Millones de filas para un reporte & \scriptsize BigQuery\\
+\bottomrule
+\end{tabular}
+\vspace{3mm}
+\begin{block}{IAM}
+\scriptsize \textbf{Quién} (una identidad) puede hacer \textbf{qué} (un rol) sobre \textbf{qué recurso}. \textbf{Mínimo privilegio}: solo los permisos necesarios.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 7
+\begin{frame}{5. Supervisión y alta disponibilidad \quad{\color{utpGris}\normalsize S25--S26}}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[vm,minimum width=2.0cm] (u) at (0,0) {\textbf{Usuarios}};
+  \node[vm,minimum width=2.4cm,fill=utpRojo!15] (lb) at (3.8,0) {\textbf{Balanceador}\\de carga};
+  \node[vm,minimum width=2.2cm,fill=okVerde!12,draw=okVerde] (a) at (7.8,.7) {\textbf{VM 1}\\zona a};
+  \node[vm,minimum width=2.2cm] (b) at (7.8,-.7) {\textbf{VM 2}\\zona b};
+  \node[text=utpRojo,font=\Large] at ([xshift=-1mm,yshift=-1mm]b.north east) {\ding{55}};
+  \node[vm,minimum width=2.6cm,fill=iaAzul!10,draw=iaAzul] (m) at (11.6,0) {\textbf{Cloud Monitoring}\\CPU > 80\% $\Rightarrow$ correo};
+  \draw[flecha] (u) -- (lb);
+  \draw[flecha] (lb) -- (a);
+  \draw[flecha,dashed,utpGrisMedio] (lb) -- node[below,sloped,font=\tiny,text=utpGris]{ya no le envía} (b);
+  \draw[flecha,dotted] (m) -- (a);
+  \draw[flecha,dotted] (m) -- (b);
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.235\textwidth}
+\begin{block}{Supervisar}
+\scriptsize Mirar las métricas (CPU, memoria, disco) y recibir una alerta si algo pasa de un límite.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{Alta disponibilidad}
+\scriptsize Evitar un \textbf{punto único de falla}: dos VMs en dos zonas.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{Balanceador}
+\scriptsize Reparte las peticiones por turnos. Si una VM se cae, deja de enviarle.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{CDN}
+\scriptsize Guarda copias de imágenes y archivos cerca de los usuarios.
+\end{block}
+\end{columns}
+\end{frame}
+
+% 8
+\begin{frame}{6. Contenedores y despliegue \quad{\color{utpGris}\normalsize S27--S31}}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[vm,minimum width=2.1cm] (d) at (0,0) {\textbf{Dockerfile}\\+ tu código};
+  \node[vm,minimum width=2.3cm,fill=utpRojo!15] (cb) at (3.4,0) {\textbf{Cloud Build}\\construye la imagen};
+  \node[vm,minimum width=2.3cm,fill=utpRojo!15] (ar) at (6.9,0) {\textbf{Artifact Registry}\\guarda la imagen};
+  \node[vm,minimum width=2.3cm,fill=okVerde!12,draw=okVerde] (cr) at (10.4,0) {\textbf{Cloud Run}\\corre el contenedor};
+  \node[font=\scriptsize\ttfamily,text=utpRojo] at (10.4,-.85) {https://...run.app};
+  \draw[flecha] (d) -- (cb);
+  \draw[flecha] (cb) -- (ar);
+  \draw[flecha] (ar) -- (cr);
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.235\textwidth}
+\begin{block}{Docker}
+\scriptsize Una \textbf{imagen} es la receta lista; un \textbf{contenedor} es esa imagen corriendo.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{Docker Compose}
+\scriptsize Varios contenedores juntos, como la API y su base de datos, en \texttt{compose.yaml}.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{Kubernetes}
+\scriptsize Un \textbf{Deployment} repone las copias que fallan; un \textbf{Service} les da un nombre fijo.
+\end{block}
+\column{.235\textwidth}
+\begin{block}{Sin servidores}
+\scriptsize \textbf{App Engine}: subes tu código. \textbf{Cloud Run}: subes un contenedor.
+\end{block}
+\end{columns}
+\vspace{3mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Lo más importante: con un contenedor, tu app corre \textbf{igual} en tu laptop y en la nube.}}
+\end{center}
+\end{frame}
+
+% 9
+\begin{frame}{7. Pruebas de rendimiento \quad{\color{utpGris}\normalsize S31--S33}}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{De una aplicación: \texttt{ab} y k6}
+\small \textbf{Carga}: mandas lo que esperas. ¿Aguanta lo normal?\par\smallskip
+\textbf{Estrés}: mandas cada vez más. ¿Dónde se rompe?\par\medskip
+Tres números: \textbf{peticiones por segundo}, \textbf{tiempo de respuesta} (el p95) y \textbf{errores}.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{De la red: \texttt{ping} e \texttt{iperf3}}
+\small \textbf{Latencia}: cuánto tarda en ir y volver.\par\smallskip
+\textbf{Ancho de banda}: cuántos datos pasan por segundo.\par\smallskip
+\textbf{Pérdida}: qué porcentaje no llega.
+\end{block}
+\end{columns}
+\vspace{3mm}
+\renewcommand{\arraystretch}{1.3}
+\begin{center}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & \textbf{Misma zona} & \textbf{Otra región}\\
+\midrule
+Latencia (\texttt{ping}) & 0.3 ms & 150 ms\\
+Ancho de banda (\texttt{iperf3}) & 1.93 Gbits/s & 291 Mbits/s\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Lo más importante: se mide \textbf{antes} de que lleguen los usuarios, y se decide con números.}}
+\end{center}
+\end{frame}
+
+% 10
+\begin{frame}[fragile]{8. Automatización e IA \quad{\color{utpGris}\normalsize S34}}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\begin{block}{Terraform}
+\scriptsize La infraestructura escrita en un archivo. \texttt{plan} muestra, \texttt{apply} crea.
+\end{block}
+\begin{lstlisting}[style=terminal]
+$ terraform init
+$ terraform plan
+$ |terraform apply|
+\end{lstlisting}
+{\scriptsize Crea lo que dice \texttt{main.tf}, igual en cualquier proyecto.}
+\column{.32\textwidth}
+\begin{block}{BigQuery ML}
+\scriptsize Crear un modelo y predecir con SQL.
+\end{block}
+\begin{lstlisting}[style=sql]
+CREATE MODEL modelo_minutos
+OPTIONS (model_type =
+  'linear_reg', ...) AS
+SELECT distancia_km, minutos
+FROM entregas;
+\end{lstlisting}
+{\scriptsize minutos $\approx$ 6.2 + 2.9 $\times$ km}
+\column{.32\textwidth}
+\begin{block}{RAG}
+\scriptsize Gemini responde con la información de tu empresa.
+\end{block}
+\vspace{1mm}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \node[vm,minimum width=3.2cm,minimum height=.6cm] (p) at (0,0) {Pregunta del cliente};
+  \node[vm,minimum width=3.2cm,minimum height=.6cm,fill=iaAzul!10,draw=iaAzul] (r) at (0,-1) {\textbf{1. Recuperar}: RAG Engine};
+  \node[vm,minimum width=3.2cm,minimum height=.6cm,fill=iaMorado!10,draw=iaMorado] (g) at (0,-2) {\textbf{2. Generar}: Gemini};
+  \draw[flecha] (p) -- (r);
+  \draw[flecha] (r) -- (g);
+\end{tikzpicture}
+\end{center}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% Teoría: roles
+% =====================================================================
+
+% 11
+\begin{frame}[c]
+\begin{center}
+{\Huge\bfseries\color{utpRojo} Roles en un equipo de desarrollo}
+\end{center}
+\end{frame}
+
+% 12
+\begin{frame}{Un equipo de software hoy: seis áreas}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \x/\y/\a/\b/\t/\q in {
+    0/0/product-owner/scrum-master/{Producto y gestión}/{¿Qué se construye y cuándo?},
+    4.6/0/ui-designer/ux-researcher/{Diseño}/{¿Cómo se ve y se usa?},
+    9.2/0/frontend-dev/backend-dev/{Desarrollo}/{¿Cómo funciona por dentro?},
+    0/-2.75/qa-engineer/tech-lead/{Calidad}/{¿Funciona bien?},
+    4.6/-2.75/cloud-engineer/devops-engineer/{Infraestructura y nube}/{¿Dónde corre y cómo llega ahí?},
+    9.2/-2.75/data-analyst/ai-engineer/{Datos e IA}/{¿Qué dicen los datos?}} {
+    \node[draw=utpGrisMedio,thick,rounded corners=4pt,fill=white,text width=4.1cm,minimum height=2.45cm,align=center] at (\x,\y)
+      {\includegraphics[height=1.15cm]{roles/\a}\includegraphics[height=1.15cm]{roles/\b}\\[.5mm]{\small\bfseries\t}\\[.3mm]{\color{utpGris}\q}};
+  }
+\end{tikzpicture}
+\end{center}
+\vspace{1mm}
+{\small En un equipo pequeño, una persona cubre varios roles. En uno grande, cada rol es un puesto.}
+\end{frame}
+
+% 13
+\begin{frame}{Producto y diseño: qué se construye}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\rol{product-owner}{Product owner}{Decide qué se hace primero en cada sprint.}
+\rol{product-manager}{Gerente de producto}{Decide qué producto se construye y por qué.}
+\column{.32\textwidth}
+\rol{scrum-master}{Scrum master}{Organiza las reuniones y quita lo que frena al equipo.}
+\rol{business-analyst}{Analista de negocio}{Convierte lo que pide el negocio en requisitos.}
+\column{.32\textwidth}
+\rol{ux-researcher}{Investigador UX}{Observa cómo usan la app las personas.}
+\rol{ui-designer}{Diseñador UI}{Diseña las pantallas, por ejemplo en Figma.}
+\end{columns}
+\vspace{2mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Un \textbf{sprint} es un ciclo corto de trabajo, de 1 o 2 semanas. Al final, el equipo muestra lo que terminó.}}
+\end{center}
+\end{frame}
+
+% 14
+\begin{frame}{Desarrollo y calidad: cómo se construye}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\rol{frontend-dev}{Desarrollador frontend}{Programa lo que se ve en el navegador, por ejemplo con React.}
+\rol{backend-dev}{Desarrollador backend}{Programa la API, sus reglas y el acceso a la base de datos.}
+\column{.32\textwidth}
+\rol{junior-fullstack-dev}{Desarrollador full stack}{Hace frontend y backend. Muchos empiezan aquí.}
+\rol{mobile-dev}{Desarrollador móvil}{Programa la app de Android o de iPhone.}
+\column{.32\textwidth}
+\rol{tech-lead}{Líder técnico}{Guía al equipo y revisa su código.}
+\rol{qa-engineer}{QA (calidad)}{Prueba la app, reporta errores y escribe pruebas automáticas, como las de k6.}
+\end{columns}
+\end{frame}
+
+% 15
+\begin{frame}{Infraestructura y nube: dónde corre}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\rol{cloud-engineer}{Ingeniero cloud}{Crea y opera VMs, redes, buckets y bases de datos en la nube.}
+\rol{cloud-architect}{Arquitecto cloud}{Decide qué servicios usar y cómo se conectan.}
+\column{.32\textwidth}
+\rol{devops-engineer}{Ingeniero DevOps}{Automatiza construir y desplegar: Docker, Cloud Build, Terraform.}
+\rol{site-reliability-engineer}{Ingeniero SRE}{Vigila que el sistema siga disponible: métricas, alertas y caídas.}
+\column{.32\textwidth}
+\rol{security-engineer}{Ingeniero de seguridad}{Revisa permisos, firewall y puntos débiles.}
+\rol{database-administrator}{Administrador de bases de datos}{Cuida las bases de datos, su velocidad y sus copias.}
+\end{columns}
+\vspace{2mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Son los roles \textbf{más cercanos a este curso}.}}
+\end{center}
+\end{frame}
+
+% 16
+\begin{frame}{Datos e IA}
+\begin{columns}[T,onlytextwidth]
+\column{.32\textwidth}
+\rol{data-analyst}{Analista de datos}{Hace consultas y reportes con SQL, por ejemplo en BigQuery.}
+\rol{data-engineer}{Ingeniero de datos}{Mueve y prepara los datos, como de Cloud SQL a BigQuery.}
+\column{.32\textwidth}
+\rol{data-scientist}{Científico de datos}{Analiza los datos y entrena modelos para predecir.}
+\rol{ml-engineer}{Ingeniero de ML}{Pone los modelos en producción y los mantiene.}
+\column{.32\textwidth}
+\rol{ai-engineer}{Ingeniero de IA \etiqueta{nuevo}}{Integra modelos como Gemini en la app: chatbots, RAG y agentes.}
+\rol{forward-deployed-engineer}{\textit{Forward deployed engineer} \etiqueta{nuevo}}{Trabaja dentro de la empresa cliente para adaptar e integrar el sistema.}
+\end{columns}
+\vspace{2mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Los marcados como \textbf{nuevo} crecieron con la IA: casi no existían hace cinco años.}}
+\end{center}
+\end{frame}
+
+% 17
+\begin{frame}{Una funcionalidad, de la idea a producción}
+\small Pedidos Express quiere que el cliente \textbf{vea en el mapa dónde está su repartidor}.
+\vspace{3mm}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \i/\img/\n/\d in {
+    1/product-owner/{Product owner}/{La pone en\\este sprint},
+    2/ui-designer/{Diseñador UI}/{Dibuja la\\pantalla del mapa},
+    3/backend-dev/{Frontend y backend}/{Programan la\\pantalla y la API},
+    4/qa-engineer/{QA}/{La prueba y\\reporta errores},
+    5/devops-engineer/{DevOps}/{La despliega\\en Cloud Run},
+    6/site-reliability-engineer/{SRE}/{Vigila que siga\\funcionando}} {
+    \node[align=center,text width=1.95cm] (p\i) at (\i*2.3,0) {\includegraphics[height=1.3cm]{roles/\img}\\[.5mm]\textbf{\n}\\[.4mm]{\color{utpGris}\d}};
+    \node[circle,fill=utpRojo,text=white,font=\scriptsize\bfseries,inner sep=1.4pt] at ([xshift=-2mm,yshift=-1mm]p\i.north west) {\i};
+  }
+  \foreach \a/\b in {1/2,2/3,3/4,4/5,5/6} \draw[flecha,utpGrisMedio] ([yshift=4mm]p\a.east) -- ([yshift=4mm]p\b.west);
+\end{tikzpicture}
+\end{center}
+\vspace{3mm}
+\begin{center}
+\colorbox{utpGrisClaro}{\parbox{.9\textwidth}{\centering\small Nadie lo hace solo: cada rol entrega su parte al siguiente. Por eso las empresas piden \textbf{saber trabajar en equipo}.}}
+\end{center}
+\end{frame}
+
+% 18
+\begin{frame}{¿Qué rol usa lo que viste en el curso?}
+\renewcommand{\arraystretch}{1.4}
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{7.4cm}l@{}}
+\toprule
+\textbf{Lo que viste} & \textbf{Quién lo usa a diario}\\
+\midrule
+Linux, \texttt{systemd}, permisos, SSH, firewall & Administrador de sistemas\\
+Compute Engine, VPC, IAM, Cloud NAT & Ingeniero cloud\\
+Docker, Cloud Build, Cloud Run, Terraform & Ingeniero DevOps\\
+Cloud Monitoring, alertas, alta disponibilidad & Ingeniero SRE\\
+\texttt{ab}, k6, pruebas de carga y de red & QA\\
+Cloud SQL, BigQuery, BigQuery ML & Datos: analista e ingeniero\\
+Agent Platform, Gemini, RAG & Ingeniero de IA\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{2mm}
+{\small Y los desarrolladores usan un poco de todo: también despliegan lo que programan.}
+\end{frame}
+
+% =====================================================================
+% Teoría: simulaciones laborales
+% =====================================================================
+
+% 19
+\begin{frame}[c]
+\begin{center}
+{\Huge\bfseries\color{utpRojo} Simulaciones laborales}
+\end{center}
+\end{frame}
+
+% 20
+\begin{frame}{Un ejemplo: No Country}
+\small \textbf{No Country} (\texttt{nocountry.tech}) es una plataforma de Latinoamérica de \textbf{simulaciones laborales}: remotas, gratuitas y de \textbf{5 semanas}.
+\vspace{3mm}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  \foreach \i/\t/\d in {
+    1/{Inscripción}/{en una simulación\\abierta},
+    2/{Equipo}/{te asignan a uno\\con otros perfiles},
+    3/{5 semanas}/{sprints, reuniones\\y entregas},
+    4/{Demo Day}/{el equipo presenta\\lo que hizo},
+    5/{Showcase}/{tu perfil y el\\proyecto, publicados}} {
+    \node[vm,minimum width=2.45cm,minimum height=1.35cm] (s\i) at (\i*2.75,0) {\textbf{\t}\\[.6mm]\d};
+    \node[circle,fill=utpRojo,text=white,font=\scriptsize\bfseries,inner sep=1.4pt] at (s\i.north west) {\i};
+  }
+  \foreach \a/\b in {1/2,2/3,3/4,4/5} \draw[flecha] (s\a) -- (s\b);
+\end{tikzpicture}
+\end{center}
+\vspace{3mm}
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\begin{block}{Roles que se simulan}
+\small AI Engineer, Frontend, Backend, UX/UI, Data Analyst, Product Designer, Growth y otros.
+\end{block}
+\column{.48\textwidth}
+\begin{block}{El problema}
+\small Un desafío de negocio real, de una startup o una pyme.
+\end{block}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+% Teoría: IA y configuración de servicios
+% =====================================================================
+
+% 21
+\begin{frame}{¿Por qué importa saber configurar servicios?}
+\small Google protege sus centros de datos. \textbf{La configuración de tu proyecto es tu responsabilidad}, la haga una persona o un agente.
+\vspace{2mm}
+\begin{columns}[T,onlytextwidth]
+\column{.40\textwidth}
+\begin{block}{Lo que la IA escribe rápido}
+\small
+\begin{itemize}\setlength\itemsep{2pt}
+  \item El código de la API.
+  \item El Dockerfile.
+  \item El \texttt{main.tf}.
+  \item Los comandos \texttt{gcloud}.
+\end{itemize}
+\end{block}
+\column{.56\textwidth}
+\begin{block}{Lo que tú decides y revisas}
+\small
+\begin{itemize}\setlength\itemsep{2pt}
+  \item \textbf{Quién} tiene acceso: IAM. {\color{utpGris}\scriptsize S22}
+  \item \textbf{Qué} queda abierto a internet: firewall. {\color{utpGris}\scriptsize S19}
+  \item \textbf{Dónde} corre: la región. {\color{utpGris}\scriptsize S33}
+  \item \textbf{Cuánto} cuesta: lo que queda encendido. {\color{utpGris}\scriptsize S13}
+  \item \textbf{Dónde} van las claves: en \texttt{.env}, no en GitHub. {\color{utpGris}\scriptsize S11}
+\end{itemize}
+\end{block}
+\end{columns}
+\vspace{2mm}
+\begin{block}{Un caso común}
+\small El agente despliega la API en Cloud Run, pero la API no llega a Cloud SQL. El código está bien: a la \textbf{cuenta de servicio} le falta el rol \textbf{Cliente de Cloud SQL} (\texttt{roles/cloudsql.client}). Si sabes IAM, sabes dónde buscar.
+\end{block}
+\end{frame}
+
+% =====================================================================
+% Cierre
+% =====================================================================
+
+% 22
+\begin{frame}[c]{Cierre: gracias por el curso}
+\begin{center}
+{\LARGE\bfseries\color{utpRojo} Gracias por estas 18 semanas}\\[3mm]
+\begin{minipage}{.86\textwidth}
+\centering\small Empezaste con una VM de Ubuntu en VirtualBox. Hoy sabes desplegar una API en Cloud Run, con su base de datos, sus permisos, sus alertas y sus pruebas de carga.
+\end{minipage}
+\end{center}
+\vspace{4mm}
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{Practica}
+\small Despliega un proyecto tuyo y pon su URL en tu portafolio.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Trabaja en equipo}
+\small Una simulación laboral te da experiencia antes del primer empleo.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{Antes de irte}
+\small Borra los recursos que ya no uses en tu proyecto: lo que queda encendido se cobra.
+\end{block}
+\end{columns}
+\vspace{6mm}
+\begin{center}
+{\Large\bfseries ¡Éxitos en lo que viene!}
+\end{center}
+\end{frame}
+
+% 23
+\begin{frame}{Referencias}
+\scriptsize
+\begin{itemize}\setlength\itemsep{4pt}
+  \item Imágenes de los roles: proyecto rgap System Modeler.
+  \item No Country: \texttt{nocountry.tech} y \texttt{nocountry.tech/talent}.
+  \item Material previo del curso: Sesiones 01 a 34.
+\end{itemize}
+\end{frame}
+
+\end{document}
